@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ObjectLens — Phase 1 test page</title>
+</head>
+<body>
+<!-- Phase 1 developer test page only. The real UI is built in Phase 2. -->
+<h1>ObjectLens API test</h1>
+<form id="f">
+  <p><label>Image <input type="file" name="image" accept="image/*" required></label></p>
+  <p><label>Model <select name="model" id="model"></select></label></p>
+  <p><label>Confidence <input type="number" name="conf" value="0.4" step="0.05" min="0.01" max="0.99"></label></p>
+  <p><label>Classes (JSON list, blank = all) <input name="classes" placeholder='["person"]'></label></p>
+  <button>Detect</button>
+  <button type="button" id="dl">Download annotated PNG</button>
+</form>
+<pre id="out" aria-live="polite"></pre>
+<script>
+const f = document.getElementById('f'), out = document.getElementById('out');
+fetch('/api/models').then(r => r.json()).then(d => {
+  for (const m of d.models) document.getElementById('model').add(new Option(m.label + (m.available ? '' : ' (not configured)'), m.id));
+});
+f.onsubmit = async e => {
+  e.preventDefault(); out.textContent = 'Running…';
+  const r = await fetch('/api/detect', {method: 'POST', body: new FormData(f)});
+  out.textContent = JSON.stringify(await r.json(), null, 2);
+};
+document.getElementById('dl').onclick = async () => {
+  out.textContent = 'Running…';
+  const r = await fetch('/api/detect/annotated?format=png', {method: 'POST', body: new FormData(f)});
+  if (!r.ok) { out.textContent = JSON.stringify(await r.json(), null, 2); return; }
+  const name = (r.headers.get('Content-Disposition') || '').match(/filename=([^;]+)/)?.[1] || 'objectlens.png';
+  const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(await r.blob()), download: name});
+  a.click(); out.textContent = 'Downloaded ' + name;
+};
+</script>
+</body>
+</html>
