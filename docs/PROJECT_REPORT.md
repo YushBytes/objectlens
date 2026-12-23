@@ -20,7 +20,7 @@ A static version of the frontend runs YOLO26n entirely in the browser with ONNX 
 
 On a CPU-only laptop (AMD Ryzen 5 5600H), YOLO26n processed about 20 frames per second through the server API and 14.4 FPS in the live browser interface. The browser-only demo reached about 4 FPS.
 
-The project **does not train any model**. It integrates pretrained and externally trained detectors, and makes no claim about training accuracy.
+The application uses pretrained and externally trained detectors and makes no claim about their accuracy. A custom gesture detector has been **prepared but not yet trained**. The dataset has been audited and re-split without leakage, and a reproducible, tested Colab training notebook is included (section 7.8). The full GPU training run has not been done, so no trained weights or training metrics are reported.
 
 ## 1. Problem statement
 
@@ -231,7 +231,18 @@ The export and decoding were first checked in Python:
 
 In the browser, on the CC0 street photo, the demo found the same 4 objects as the server. Confidences agreed within 0.01 (0.42/0.53/0.54/0.87 against 0.43/0.53/0.55/0.87). The small difference comes from the browser's image resizing.
 
-### 7.7 Technology stack
+### 7.8 Custom gesture model pipeline (prepared, not yet trained)
+
+Because the hosted gesture model was weak (section 8.2), a custom detector was prepared: COCO-pretrained YOLO26n fine-tuned on the same CC BY 4.0 *rockpaperscissors* dataset.
+
+1. **Acquisition.** The data comes either from Roboflow's export API with the owner's key, or from an unmodified mirror on GitHub Releases whose SHA-256 is checked. Every image is then checked against the committed manifest (`reports/dataset/manifest.csv`).
+2. **Audit.** The audit covered all 1,203 images: 0 missing labels, 0 corrupted images, 0 invalid annotations. It found 124 near-duplicate pairs and inconsistent face labels. The original splits are unusable: validation contains only *paper* and test only *rock*.
+3. **Leakage-aware split.** Images are grouped by source photo, near-duplicate hash and phone photo session (448 groups). Whole groups are then assigned deterministically (seed 42) to train/val/test (836/184/183 images). No group crosses splits, and every class is present in val and test.
+4. **Training and evaluation.** `notebooks/ObjectLens_Custom_YOLO_Training.ipynb` trains at 416 px for up to 50 epochs (patience 12) with gesture-safe augmentation, resuming from Drive checkpoints. It picks the confidence operating point on validation and evaluates once on the held-out test set. Finally it exports ONNX and packages a checksummed artifact ZIP.
+
+The pipeline code is in `objectlens/dataset.py` and `objectlens/training.py` and is covered by unit tests. The notebook ran end to end in a 1-epoch CPU smoke test. That run only checks the pipeline, so its numbers are not results. The real GPU run is still pending: on 23 December 2026, Colab's free tier refused a GPU because of usage limits. Details are in `docs/DATASET_REPORT.md` and `docs/TRAINING_REPORT.md`.
+
+### 7.9 Technology stack
 
 | Layer | Technology |
 |---|---|
@@ -291,7 +302,7 @@ No accuracy-affecting settings were changed: input size and thresholds are the s
 
 | Check | Result |
 |---|---|
-| Automated tests (pytest) | 68 passed: 53 pure/mocked + 15 real local inference |
+| Automated tests (pytest) | 90 passed: 75 pure/mocked (including dataset and training pipeline) + 15 real local inference |
 | GitHub Actions CI | passed on Ubuntu, CPU only |
 | Local app browser checks | 43/43 passed in Edge |
 | Static demo browser checks | 15/15 passed, both locally and on the live GitHub Pages site |
@@ -321,17 +332,17 @@ The physical webcam was verified outside the browser through OpenCV, at 640×480
 
 ## 10. Limitations
 
-1. **No model training.** All models are pretrained or trained by third parties. *If the assignment requires training your own model, this project does not meet that requirement.*
+1. **The custom model is not trained yet.** The models in the app are pretrained or trained by third parties. The custom training pipeline is complete and tested, but the GPU training run and its evaluation have not been done.
 2. The gesture model was correct on only 1 of 4 still photos, and its live-webcam behaviour has not been verified.
 3. The live browser session was tested with a simulated camera. The physical camera was busy during the final test.
-4. No accuracy (mAP) evaluation was done, because no labelled test set was used. Confidence values are model scores, not accuracy.
+4. The integrated models have no accuracy (mAP) evaluation, because they were not evaluated on a labelled test set. Confidence values are model scores, not accuracy.
 5. YOLOE is too slow for smooth live video on this CPU, and its fine-grained labels can overlap.
 6. The browser demo offers only YOLO26n and is single-threaded, because GitHub Pages cannot enable cross-origin isolation.
 7. The Flask development server is intended for one local user.
 
 ## 11. Future scope
 
-- Fine-tune a gesture detector on a licensed dataset and evaluate it on a held-out test set, with mAP and a confusion matrix.
+- Run the prepared notebook on a GPU, publish the trained gesture detector with its held-out test metrics (mAP, confusion matrix), and integrate it into the app and the browser demo.
 - Measure mAP of the integrated models on a labelled COCO validation subset.
 - Use WebGPU in the browser demo for faster inference.
 - Add object tracking for stable IDs and counts across video frames.
@@ -346,7 +357,7 @@ ObjectLens shows a complete, honest object-detection application:
 - measured, clearly labelled performance figures;
 - careful handling of errors, privacy and credentials.
 
-The browser demo reproduces the local YOLO26n results almost exactly with independently implemented preprocessing and NMS, and it is deployed for free on GitHub Pages. The main open issues are disclosed: the hosted gesture model is weak, and the live gesture and physical-camera browser tests remain to be done.
+The browser demo reproduces the local YOLO26n results almost exactly with independently implemented preprocessing and NMS, and it is deployed for free on GitHub Pages. A leakage-aware dataset split and a reproducible training notebook for a custom gesture model are ready. The main open issues are disclosed: the custom model still has to be trained on a GPU, the hosted gesture model is weak, and the live gesture and physical-camera browser tests remain to be done.
 
 ## 13. References and attribution
 

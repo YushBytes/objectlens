@@ -34,7 +34,7 @@ The dataset contains no pre-applied augmentation, so augmentation is applied onl
 
 1. Open the notebook in Colab: https://colab.research.google.com/github/YushBytes/objectlens/blob/main/notebooks/ObjectLens_Custom_YOLO_Training.ipynb
 2. **Runtime → Change runtime type → T4 GPU → Save.** Free GPUs are not guaranteed. If none is available, try again later; the notebook stops rather than training for hours on CPU.
-3. **Secrets:** click the 🔑 icon in the left sidebar → **Add new secret** → name `ROBOFLOW_API_KEY`, value = your key → switch on **Notebook access**.
+3. *Optional* **Secrets:** click the 🔑 icon in the left sidebar → **Add new secret** → name `ROBOFLOW_API_KEY`, value = your key → switch on **Notebook access**. Without a key, the notebook downloads ObjectLens' unmodified CC BY 4.0 mirror from GitHub Releases. It checks the mirror's SHA-256, then checks every image against the manifest, so the data is identical.
 4. **Runtime → Run all.** Allow Google Drive access when asked. Checkpoints go to `MyDrive/objectlens_training/`.
 5. When it finishes, the browser downloads **`objectlens_custom_model_artifacts.zip`**. Copy it into the ObjectLens project folder and tell Claude Code it is there.
 
@@ -78,3 +78,5 @@ It contains no credentials. The notebook reads the key from Colab Secrets and ne
 ## 6. Results
 
 *Pending Stage B: genuine GPU training artifacts.*
+
+On 23 December 2026 the notebook was opened in Colab with a T4 runtime selected. Colab's free tier refused a GPU because of usage limits, and no paid compute was used. Training on a CPU runtime was not attempted, because the notebook deliberately stops there. **No trained weights, metrics or evaluation graphs exist yet**, and nothing from the smoke test is reported as a result.

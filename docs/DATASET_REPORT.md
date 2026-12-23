@@ -21,7 +21,7 @@ The numbers in this report come from `python -m objectlens.dataset prepare --fac
 | Preprocessing | Auto-orientation only. The export README says "No image augmentation techniques were applied." |
 | Download | Official Roboflow REST export API, using the owner's key. Export ZIP SHA-256: `dab1a7e2feb8979f…` (full hash in `SOURCE.json`) |
 
-- The images and labels are **not committed** to this repository. `datasets/` is git-ignored. Anyone can re-download them with the notebook.
+- The images and labels are **not committed** to this repository. `datasets/` is git-ignored. Anyone can re-download them with the notebook, either from Roboflow or from the unmodified CC BY 4.0 mirror attached to the GitHub release [`dataset-rps-v1`](https://github.com/YushBytes/objectlens/releases/tag/dataset-rps-v1). The mirror's release notes carry the attribution, and the notebook checks its SHA-256 (`92bb59fc…`).
 - The annotated sample figures in `reports/dataset/` contain dataset images, redistributed under CC BY 4.0 with the attribution above.
 - The dataset was neither created nor annotated by ObjectLens.
 
