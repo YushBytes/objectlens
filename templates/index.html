@@ -3,38 +3,196 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ObjectLens — Phase 1 test page</title>
+<title>ObjectLens · Real-time object detection</title>
+<meta name="description" content="ObjectLens: real-time object detection and visual intelligence with YOLO and Roboflow.">
+<link rel="icon" href="{{ url_for('static', filename='logo.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
-<!-- Phase 1 developer test page only. The real UI is built in Phase 2. -->
-<h1>ObjectLens API test</h1>
-<form id="f">
-  <p><label>Image <input type="file" name="image" accept="image/*" required></label></p>
-  <p><label>Model <select name="model" id="model"></select></label></p>
-  <p><label>Confidence <input type="number" name="conf" value="0.4" step="0.05" min="0.01" max="0.99"></label></p>
-  <p><label>Classes (JSON list, blank = all) <input name="classes" placeholder='["person"]'></label></p>
-  <button>Detect</button>
-  <button type="button" id="dl">Download annotated PNG</button>
-</form>
-<pre id="out" aria-live="polite"></pre>
-<script>
-const f = document.getElementById('f'), out = document.getElementById('out');
-fetch('/api/models').then(r => r.json()).then(d => {
-  for (const m of d.models) document.getElementById('model').add(new Option(m.label + (m.available ? '' : ' (not configured)'), m.id));
-});
-f.onsubmit = async e => {
-  e.preventDefault(); out.textContent = 'Running…';
-  const r = await fetch('/api/detect', {method: 'POST', body: new FormData(f)});
-  out.textContent = JSON.stringify(await r.json(), null, 2);
-};
-document.getElementById('dl').onclick = async () => {
-  out.textContent = 'Running…';
-  const r = await fetch('/api/detect/annotated?format=png', {method: 'POST', body: new FormData(f)});
-  if (!r.ok) { out.textContent = JSON.stringify(await r.json(), null, 2); return; }
-  const name = (r.headers.get('Content-Disposition') || '').match(/filename=([^;]+)/)?.[1] || 'objectlens.png';
-  const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(await r.blob()), download: name});
-  a.click(); out.textContent = 'Downloaded ' + name;
-};
-</script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M15 10l4.5-2.5v9L15 14M4 7h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+  <symbol id="i-shutter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-8 6 6 0 0 1 11.4 1.5A3.5 3.5 0 0 1 17.5 18z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+
+<header class="topbar">
+  <a class="brand" href="/" aria-label="ObjectLens home">
+    <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="28" height="28">
+    <span class="wordmark">Object<span>Lens</span></span>
+  </a>
+  <div class="modes" role="group" aria-label="Input mode">
+    <button type="button" class="mode" id="mode-camera" aria-pressed="true"><svg class="ic"><use href="#i-camera"/></svg>Live camera</button>
+    <button type="button" class="mode" id="mode-image" aria-pressed="false"><svg class="ic"><use href="#i-image"/></svg>Image analysis</button>
+  </div>
+  <div class="topbar-end">
+    <span class="status" id="status" role="status"><span class="dot"></span><span id="status-text">Connecting…</span></span>
+    <button type="button" class="btn ghost" id="btn-info"><svg class="ic"><use href="#i-info"/></svg><span class="hide-sm">Models</span></button>
+  </div>
+</header>
+
+<main class="workspace">
+  <section class="viewport" aria-labelledby="stage-title">
+    <div class="stage-head">
+      <h1 id="stage-title">Live camera</h1>
+      <span class="pill" id="stage-state">Camera off</span>
+    </div>
+    <div class="stage" id="stage">
+      <div class="media" id="media" hidden>
+        <video id="video" playsinline muted></video>
+        <img id="photo" alt="Uploaded image" hidden>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+      </div>
+
+      <div class="empty" id="empty-camera">
+        <svg class="ic big"><use href="#i-camera"/></svg>
+        <p class="empty-title">Camera is off</p>
+        <p class="muted">Press <strong>Start camera</strong> to begin. ObjectLens asks for camera permission only when you start it.</p>
+      </div>
+      <div class="empty drop" id="empty-image" hidden>
+        <svg class="ic big"><use href="#i-upload"/></svg>
+        <p class="empty-title">Drop an image here</p>
+        <p class="muted">JPEG, PNG, WebP or BMP, up to <span class="max-mb">10</span> MB</p>
+        <button type="button" class="btn primary" id="btn-choose">Choose image</button>
+      </div>
+
+      <div class="busy" id="busy" hidden><span class="spinner" aria-hidden="true"></span><span id="busy-text">Running detection…</span></div>
+      <div class="hosted-flag" id="hosted-flag" hidden><svg class="ic"><use href="#i-cloud"/></svg>Sending frames to Roboflow</div>
+      <div class="alert" id="alert" role="alert" hidden>
+        <p id="alert-text"></p>
+        <div class="alert-actions"><button type="button" class="btn small" id="alert-action" hidden></button><button type="button" class="btn small ghost" id="alert-close" aria-label="Dismiss message"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      </div>
+    </div>
+    <p class="privacy" id="privacy"></p>
+  </section>
+
+  <aside class="panel settings" aria-label="Detection settings">
+    <section class="block">
+      <h2>Model</h2>
+      <div class="models" id="model-list" role="radiogroup" aria-label="Detection model"></div>
+    </section>
+
+    <section class="block">
+      <div class="block-head">
+        <h2><label for="conf">Confidence threshold</label></h2>
+        <output id="conf-out" for="conf">0.40</output>
+      </div>
+      <input type="range" id="conf" min="0.05" max="0.95" step="0.05" value="0.4">
+      <button type="button" class="link" id="conf-reset">Reset to default</button>
+    </section>
+
+    <section class="block">
+      <div class="block-head"><h2>Classes</h2><span class="muted small" id="class-summary"></span></div>
+      <div class="seg" role="radiogroup" aria-label="Class filter">
+        <label><input type="radio" name="classmode" value="all" checked><span>All classes</span></label>
+        <label><input type="radio" name="classmode" value="some"><span>Only selected</span></label>
+      </div>
+      <div id="class-picker" hidden>
+        <div class="chips" id="class-chips"></div>
+        <input type="search" id="class-search" placeholder="Search classes" aria-label="Search classes" autocomplete="off">
+        <div class="row">
+          <button type="button" class="btn small" id="class-add-matching">Select shown</button>
+          <button type="button" class="btn small" id="class-clear">Clear selection</button>
+        </div>
+        <ul class="class-list" id="class-list" aria-label="Classes"></ul>
+        <p class="muted small" id="class-more"></p>
+      </div>
+      <p class="warn small" id="class-empty-warn" hidden>No classes selected: detections will be empty.</p>
+    </section>
+
+    <section class="block" id="camera-controls">
+      <h2>Camera</h2>
+      <label class="field"><span>Device</span><select id="camera-select" disabled><option>Start the camera to list devices</option></select></label>
+      <div class="row">
+        <button type="button" class="btn primary" id="cam-start"><svg class="ic"><use href="#i-play"/></svg>Start camera</button>
+        <button type="button" class="btn" id="cam-stop" disabled><svg class="ic"><use href="#i-stop"/></svg>Stop</button>
+      </div>
+      <div class="row">
+        <button type="button" class="btn" id="live-toggle" disabled><svg class="ic"><use href="#i-scan"/></svg><span>Start live detection</span></button>
+        <button type="button" class="btn" id="snapshot" disabled><svg class="ic"><use href="#i-shutter"/></svg>Detect one frame</button>
+      </div>
+    </section>
+
+    <section class="block" id="image-controls" hidden>
+      <h2>Image</h2>
+      <p class="muted small file-name" id="file-name">No image selected</p>
+      <div class="row">
+        <button type="button" class="btn primary" id="img-detect" disabled><svg class="ic"><use href="#i-scan"/></svg>Detect objects</button>
+        <button type="button" class="btn" id="img-replace"><svg class="ic"><use href="#i-upload"/></svg>Choose</button>
+        <button type="button" class="btn" id="img-clear" disabled>Clear</button>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2>Annotated image</h2>
+      <div class="row">
+        <label class="sr-only" for="dl-format">Download format</label>
+        <select id="dl-format"><option value="png">PNG</option><option value="jpg">JPEG</option></select>
+        <button type="button" class="btn" id="download" disabled><svg class="ic"><use href="#i-download"/></svg>Download</button>
+      </div>
+      <p class="muted small" id="download-note">Run a detection first.</p>
+    </section>
+
+    <button type="button" class="link" id="reset-all"><svg class="ic"><use href="#i-reset"/></svg>Reset all settings</button>
+  </aside>
+
+  <aside class="panel results" aria-label="Results and performance">
+    <section class="block" id="results">
+      <div class="block-head"><h2>Results</h2><span class="muted small" id="result-meta">No result yet</span></div>
+      <p class="stale small" id="stale-note" hidden>Settings changed since this result. Run detection again.</p>
+      <dl class="stats">
+        <div><dt>Objects</dt><dd id="r-total">–</dd></div>
+        <div><dt>Classes</dt><dd id="r-classes">–</dd></div>
+        <div><dt title="Mean of the model's confidence scores. Not accuracy.">Mean confidence</dt><dd id="r-avg">–</dd></div>
+      </dl>
+      <p class="muted small" id="r-empty" hidden>No objects found at this threshold. Try lowering the confidence or changing the class filter.</p>
+      <ul class="per-class" id="r-per-class" aria-label="Count per class"></ul>
+      <details class="dets" id="r-dets-wrap" hidden>
+        <summary>Individual detections <span id="r-dets-count"></span></summary>
+        <ol class="det-list" id="r-dets"></ol>
+      </details>
+    </section>
+
+    <section class="block">
+      <h2>Performance</h2>
+      <dl class="metrics">
+        <div><dt>Processed FPS</dt><dd id="m-fps">–</dd></div>
+        <div><dt id="m-inf-label">Model inference</dt><dd id="m-inf">–</dd></div>
+        <div><dt>Server processing</dt><dd id="m-total">–</dd></div>
+        <div><dt>Request round trip</dt><dd id="m-rtt">–</dd></div>
+        <div><dt>Network &amp; overhead</dt><dd id="m-net">–</dd></div>
+        <div id="m-hosted-row" hidden><dt>Roboflow round trip</dt><dd id="m-hosted">–</dd></div>
+      </dl>
+      <p class="muted small" id="m-note">FPS counts frames the server actually finished in the last 3 s. Still images have no FPS.</p>
+    </section>
+  </aside>
+</main>
+
+<footer class="foot">
+  <span>ObjectLens · Real-Time Object Detection Using YOLO and Roboflow</span>
+  <span>AYUSH RAHUL BIDWAI</span>
+</footer>
+
+<dialog id="info-dialog" aria-labelledby="info-title">
+  <div class="dialog-head">
+    <h2 id="info-title">Models</h2>
+    <button type="button" class="btn ghost small" id="info-close" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+  </div>
+  <p class="muted">ObjectLens integrates pretrained and externally trained models. It does not train its own.</p>
+  <div id="info-body"></div>
+</dialog>
+
+<input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
+<div class="sr-only" id="sr" aria-live="polite"></div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
