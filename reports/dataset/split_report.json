@@ -1,0 +1,69 @@
+{
+ "seed": 42,
+ "target_fractions": {
+  "train": 0.7,
+  "val": 0.15,
+  "test": 0.15
+ },
+ "kept_images": 1203,
+ "excluded": {},
+ "splits": {
+  "test": {
+   "images": 183,
+   "objects": {
+    "face": 19,
+    "paper": 62,
+    "peace-sign": 47,
+    "rock": 90
+   },
+   "images_with_class": {
+    "face": 16,
+    "paper": 62,
+    "peace-sign": 31,
+    "rock": 90
+   }
+  },
+  "train": {
+   "images": 836,
+   "objects": {
+    "face": 134,
+    "paper": 298,
+    "peace-sign": 213,
+    "rock": 412
+   },
+   "images_with_class": {
+    "face": 99,
+    "paper": 296,
+    "peace-sign": 130,
+    "rock": 410
+   }
+  },
+  "val": {
+   "images": 184,
+   "objects": {
+    "face": 24,
+    "paper": 61,
+    "peace-sign": 47,
+    "rock": 88
+   },
+   "images_with_class": {
+    "face": 15,
+    "paper": 61,
+    "peace-sign": 32,
+    "rock": 88
+   }
+  }
+ },
+ "image_fraction": {
+  "test": 0.152,
+  "train": 0.695,
+  "val": 0.153
+ },
+ "groups_crossing_splits": 0,
+ "dataset_yaml": "datasets\\objectlens_gestures\\data.yaml",
+ "groups_per_split": {
+  "train": 226,
+  "test": 108,
+  "val": 114
+ }
+}

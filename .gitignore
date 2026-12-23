@@ -14,3 +14,7 @@ samples/*
 !samples/street_cc0.jpg
 !samples/peace_cc0.jpg
 build/
+datasets/
+runs/
+artifacts/
+objectlens_custom_model_artifacts*.zip

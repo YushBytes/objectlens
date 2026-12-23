@@ -1,0 +1,432 @@
+{
+ "dataset_root": "datasets/rps_v1_raw",
+ "classes": [
+  "face",
+  "paper",
+  "peace-sign",
+  "rock"
+ ],
+ "images": 1203,
+ "label_files": 1203,
+ "missing_labels": [],
+ "empty_labels": [],
+ "corrupted_images": [],
+ "invalid_annotations": {},
+ "original_splits": {
+  "test": {
+   "images": 142,
+   "objects": {
+    "rock": 142
+   },
+   "images_with_class": {
+    "rock": 142
+   }
+  },
+  "train": {
+   "images": 863,
+   "objects": {
+    "face": 177,
+    "paper": 223,
+    "peace-sign": 307,
+    "rock": 448
+   },
+   "images_with_class": {
+    "face": 130,
+    "paper": 221,
+    "peace-sign": 193,
+    "rock": 446
+   }
+  },
+  "valid": {
+   "images": 198,
+   "objects": {
+    "paper": 198
+   },
+   "images_with_class": {
+    "paper": 198
+   }
+  }
+ },
+ "objects_total": 1495,
+ "objects_per_class": {
+  "face": 177,
+  "paper": 421,
+  "peace-sign": 307,
+  "rock": 590
+ },
+ "objects_per_image": {
+  "1": 1054,
+  "2": 87,
+  "3": 34,
+  "4": 15,
+  "5": 6,
+  "6": 1,
+  "11": 3,
+  "12": 3
+ },
+ "image_sizes": {
+  "416x416": 1203
+ },
+ "box_area_fraction_quantiles": {
+  "0": 0.0036,
+  "0.1": 0.0453,
+  "0.25": 0.1312,
+  "0.5": 0.2122,
+  "0.75": 0.3086,
+  "0.9": 0.4144,
+  "1": 0.9123
+ },
+ "exact_duplicate_sets": [],
+ "near_duplicate_pairs": 124,
+ "near_duplicate_pairs_across_original_splits": 36,
+ "distinct_original_names": 1082,
+ "groups": 448,
+ "group_merge_reasons": {
+  "same original name": 121,
+  "near-duplicate image": 103,
+  "same photo session": 531
+ },
+ "largest_groups": [
+  219,
+  32,
+  30,
+  28,
+  26,
+  26,
+  26,
+  17,
+  17,
+  16
+ ],
+ "groups_spanning_original_splits": 42,
+ "face_label_review_candidates": [
+  {
+   "file": "IMG20220211203907_jpg.rf.70d2d9d49da10e3271db6dd50b6e4637.jpg",
+   "yunet_score": 0.768
+  },
+  {
+   "file": "IMG20220224160911_jpg.rf.e2e74e100b9ab2fcb76229a222da4bdf.jpg",
+   "yunet_score": 0.693
+  },
+  {
+   "file": "IMG20220224162651_jpg.rf.bf8f8e0f55940c63d8d27f1c311e0c7f.jpg",
+   "yunet_score": 0.696
+  },
+  {
+   "file": "IMG20220224162657_jpg.rf.21342964c6c81e6b8fd71154ca0ee548.jpg",
+   "yunet_score": 0.805
+  },
+  {
+   "file": "IMG20220224162700_jpg.rf.570e1a6c4a413c02394aaee255bffd15.jpg",
+   "yunet_score": 0.671
+  },
+  {
+   "file": "IMG20220224162731_jpg.rf.7f10a1f93cd877c31f99419d06678f8a.jpg",
+   "yunet_score": 0.771
+  },
+  {
+   "file": "IMG20220224162733_jpg.rf.b066558bbbd8ae715272e15c80007b17.jpg",
+   "yunet_score": 0.73
+  },
+  {
+   "file": "IMG20220224165956_jpg.rf.2b62dd62e1a030224c7eafd7aada2396.jpg",
+   "yunet_score": 0.646
+  },
+  {
+   "file": "IMG20220224172226_jpg.rf.24bec5673f4f77a3aeae408467bb9357.jpg",
+   "yunet_score": 0.891
+  },
+  {
+   "file": "IMG20220224172802_jpg.rf.eaa003a81b104f45894d22879e58feff.jpg",
+   "yunet_score": 0.842
+  },
+  {
+   "file": "IMG20220224172807_jpg.rf.22e43c5beef3b3e505933a661ae665eb.jpg",
+   "yunet_score": 0.883
+  },
+  {
+   "file": "IMG20220224172848_jpg.rf.9592f6b3412bdca1ff28c4fe9bea2d4f.jpg",
+   "yunet_score": 0.614
+  },
+  {
+   "file": "IMG20220224172850_jpg.rf.60c4433d142890dfb78665d01b9c954f.jpg",
+   "yunet_score": 0.868
+  },
+  {
+   "file": "IMG20220224172852_jpg.rf.385ffde8bc0bd4a2c2ed17f98c97ea8f.jpg",
+   "yunet_score": 0.837
+  },
+  {
+   "file": "IMG20220224172917_jpg.rf.23acfeedc62c7104770eb1f00bf23f07.jpg",
+   "yunet_score": 0.715
+  },
+  {
+   "file": "IMG20220224172925_jpg.rf.e43fe83eeb100edf34d42bf9f69f1e90.jpg",
+   "yunet_score": 0.817
+  },
+  {
+   "file": "IMG20220224175620_jpg.rf.3056d084824dde1d27947340b694bfb3.jpg",
+   "yunet_score": 0.696
+  },
+  {
+   "file": "IMG20220224203247_jpg.rf.66dc98588148a002514bb3ccb2cbd7ce.jpg",
+   "yunet_score": 0.662
+  },
+  {
+   "file": "IMG20220224203250_jpg.rf.3373022a4e4b220cdee551735e347a40.jpg",
+   "yunet_score": 0.883
+  },
+  {
+   "file": "IMG20220224203252_jpg.rf.9abdc148476c6b02cfbb848c77da7da4.jpg",
+   "yunet_score": 0.873
+  },
+  {
+   "file": "IMG20220224203307_jpg.rf.365c22510ca10fe630c59dce2850f236.jpg",
+   "yunet_score": 0.897
+  },
+  {
+   "file": "IMG20220224203309_jpg.rf.0eeef577768035d329efaad6f2280af6.jpg",
+   "yunet_score": 0.773
+  },
+  {
+   "file": "IMG20220224203314_jpg.rf.b4fa0dae00c63f77bf28512f6e84e6eb.jpg",
+   "yunet_score": 0.873
+  },
+  {
+   "file": "IMG20220224203337_jpg.rf.2546c91410e7bfb0e6d971469e3d1ae9.jpg",
+   "yunet_score": 0.858
+  },
+  {
+   "file": "IMG20220224203353_jpg.rf.4c46c075472b77bd829547d014a1669c.jpg",
+   "yunet_score": 0.637
+  },
+  {
+   "file": "IMG20220224203355_jpg.rf.13fb778354bf256d9e170d9aa75173d0.jpg",
+   "yunet_score": 0.909
+  },
+  {
+   "file": "IMG20220224204227_jpg.rf.fb060dfd1b7e2d43b690b0c0c7d3efd9.jpg",
+   "yunet_score": 0.878
+  },
+  {
+   "file": "IMG20220224204329_jpg.rf.41e453501a797c23d021f53ed9aa0b68.jpg",
+   "yunet_score": 0.755
+  },
+  {
+   "file": "IMG20220224204356_jpg.rf.138e662981625bbaa705178064c959cb.jpg",
+   "yunet_score": 0.736
+  },
+  {
+   "file": "IMG20220224204530_jpg.rf.7693ceb2dcc39681bb6445b44e61967e.jpg",
+   "yunet_score": 0.8
+  },
+  {
+   "file": "IMG20220224204540_jpg.rf.a51aad12cd5a703b7741d2419e645248.jpg",
+   "yunet_score": 0.716
+  },
+  {
+   "file": "IMG20220224204751_jpg.rf.5d49f78e5f62341e60f84939bc2e8d1b.jpg",
+   "yunet_score": 0.85
+  },
+  {
+   "file": "IMG20220224204848_jpg.rf.650045146c39a57a0a1719aee8c98391.jpg",
+   "yunet_score": 0.666
+  },
+  {
+   "file": "IMG20220224231036_jpg.rf.8c77ad3b98d8ca709357db2c69fd22cc.jpg",
+   "yunet_score": 0.722
+  },
+  {
+   "file": "IMG20220224231037_jpg.rf.238f2bc37ac60867fb4385411c79c9c4.jpg",
+   "yunet_score": 0.807
+  },
+  {
+   "file": "IMG20220224231038_jpg.rf.ff9ecd5d8411effca4bf74b2063457f2.jpg",
+   "yunet_score": 0.774
+  },
+  {
+   "file": "IMG20220224231653_jpg.rf.6e9454038aac0505836f7305fd90d18e.jpg",
+   "yunet_score": 0.708
+  },
+  {
+   "file": "IMG20220224231704_jpg.rf.c8889ca2a7cb7c42e6b33302f7bb407d.jpg",
+   "yunet_score": 0.772
+  },
+  {
+   "file": "IMG20220224231744_jpg.rf.39d9881a946ace2d645d116b18a3bf2e.jpg",
+   "yunet_score": 0.687
+  },
+  {
+   "file": "IMG20220224231930_jpg.rf.03cd802c4c62e713804490ac968cf4e6.jpg",
+   "yunet_score": 0.838
+  },
+  {
+   "file": "IMG20220226204948_jpg.rf.b97cbec8e9591fdca29c6c7e30cc4d24.jpg",
+   "yunet_score": 0.703
+  },
+  {
+   "file": "IMG20220226205005_jpg.rf.53b63ab1d096faa9003973d8cce7d00e.jpg",
+   "yunet_score": 0.674
+  },
+  {
+   "file": "IMG_20220228_233647_jpg.rf.dd60f24bb0d15d51dfad40ec6f267d5e.jpg",
+   "yunet_score": 0.796
+  },
+  {
+   "file": "IMG_20220228_234142_jpg.rf.ff0195c0dc4432cffce3fd7ae86c32e2.jpg",
+   "yunet_score": 0.727
+  },
+  {
+   "file": "IMG_20220228_234144_jpg.rf.e35b4b850ebe2b562edcf877b6f393c6.jpg",
+   "yunet_score": 0.708
+  },
+  {
+   "file": "IMG_3608_JPG_jpg.rf.d13aea01853bae955b3e497227d03214.jpg",
+   "yunet_score": 0.833
+  },
+  {
+   "file": "S__34734146_jpg.rf.876070492142c29f1fd2f0e22386d8af.jpg",
+   "yunet_score": 0.656
+  },
+  {
+   "file": "S__34734174_jpg.rf.a5e0962e9a75dd88792e9408c5711a99.jpg",
+   "yunet_score": 0.672
+  },
+  {
+   "file": "S__34734185_jpg.rf.710d12ca6f0b8de9ccded0aa7fdbc7de.jpg",
+   "yunet_score": 0.615
+  },
+  {
+   "file": "S__34734211_jpg.rf.ee402e5a6d566a3b40fcc1480694fb50.jpg",
+   "yunet_score": 0.77
+  },
+  {
+   "file": "S__34734212_jpg.rf.a03093b4e241a314cfca30eb4084b60c.jpg",
+   "yunet_score": 0.601
+  },
+  {
+   "file": "S__34734290_jpg.rf.9e9fd2c9a5354e85fa7bb924af7f5379.jpg",
+   "yunet_score": 0.763
+  },
+  {
+   "file": "S__34734308_jpg.rf.7dcc3e1d6230bfdc9ce58073306ad5c0.jpg",
+   "yunet_score": 0.664
+  },
+  {
+   "file": "S__34734342_jpg.rf.ba1fab5d4cbf04e823c8ae15dbc7edc1.jpg",
+   "yunet_score": 0.749
+  },
+  {
+   "file": "S__34734371_jpg.rf.b2cf9c13f9727c42e9f51710c038e1ca.jpg",
+   "yunet_score": 0.775
+  },
+  {
+   "file": "S__34734372_jpg.rf.f496d5d9121a8bf39cfaa60aae94a647.jpg",
+   "yunet_score": 0.679
+  },
+  {
+   "file": "S__34734375_jpg.rf.fcffa99693dd4a45818d4fe9d18b679a.jpg",
+   "yunet_score": 0.678
+  },
+  {
+   "file": "IMG20220224232220_jpg.rf.08676c33807b4afab95b1670af3109f2.jpg",
+   "yunet_score": 0.765
+  },
+  {
+   "file": "IMG20220224232221_jpg.rf.7e274981ce0b454712fd6bbf217869be.jpg",
+   "yunet_score": 0.766
+  },
+  {
+   "file": "IMG20220224232228_jpg.rf.2b016d039fb0949266675887994aa58d.jpg",
+   "yunet_score": 0.69
+  },
+  {
+   "file": "IMG20220226142523_jpg.rf.910c1cf6b25b7e8d0dd2f766275dccce.jpg",
+   "yunet_score": 0.713
+  },
+  {
+   "file": "IMG20220226143648_jpg.rf.5292c79e383a10728ee022156f4dccc6.jpg",
+   "yunet_score": 0.642
+  },
+  {
+   "file": "IMG20220226204942_jpg.rf.581019936c3cd3516f4d6507eea762c3.jpg",
+   "yunet_score": 0.709
+  },
+  {
+   "file": "IMG20220226212033_jpg.rf.ef074478380f69c021bb9e610b78a3e3.jpg",
+   "yunet_score": 0.678
+  },
+  {
+   "file": "IMG_20220228_234152_jpg.rf.c9ca2d9a8baee07c6945fdd9bd7c15f2.jpg",
+   "yunet_score": 0.61
+  },
+  {
+   "file": "IMG_3820_JPG_jpg.rf.7edca4650e04bcd7be88c959881c87b3.jpg",
+   "yunet_score": 0.601
+  },
+  {
+   "file": "IMG20220224172915_jpg.rf.6f28aa5437c5d14b5bee0f10a20e05e2.jpg",
+   "yunet_score": 0.608
+  },
+  {
+   "file": "IMG20220224172924_jpg.rf.648303b87ce6466e3654b9c12208df93.jpg",
+   "yunet_score": 0.811
+  },
+  {
+   "file": "IMG20220224203256_jpg.rf.5547b7f56102f6276c24aee9c1ad0077.jpg",
+   "yunet_score": 0.867
+  },
+  {
+   "file": "IMG20220224231703_01_jpg.rf.6e5016447b824e2a49f90e476a69fd74.jpg",
+   "yunet_score": 0.703
+  },
+  {
+   "file": "IMG20220224231929_jpg.rf.8b8d448c246ca93ff2b8d7c7db10d27b.jpg",
+   "yunet_score": 0.822
+  },
+  {
+   "file": "IMG20220224231932_jpg.rf.462cee39c22e488dc2022cd665fe6f48.jpg",
+   "yunet_score": 0.841
+  },
+  {
+   "file": "IMG20220224232217_jpg.rf.a78a7856aa615df8077657dda7a469a0.jpg",
+   "yunet_score": 0.662
+  },
+  {
+   "file": "IMG20220224232229_jpg.rf.333dc1c43f0b741dd83efcf2598f2456.jpg",
+   "yunet_score": 0.673
+  },
+  {
+   "file": "IMG20220224232230_jpg.rf.ecc183b7083cacaa5c5eb52d55e4d812.jpg",
+   "yunet_score": 0.663
+  },
+  {
+   "file": "IMG20220224232231_jpg.rf.adc23021e21e7de967785cb4ee803898.jpg",
+   "yunet_score": 0.722
+  },
+  {
+   "file": "IMG20220224232244_jpg.rf.a3d25880be65fe80ce220678fd62d4a6.jpg",
+   "yunet_score": 0.778
+  },
+  {
+   "file": "IMG20220224232302_jpg.rf.dea07b395727031a364835b2bf15c823.jpg",
+   "yunet_score": 0.699
+  },
+  {
+   "file": "IMG20220226132319_jpg.rf.d91e1c4320d5f667e75a661d43270093.jpg",
+   "yunet_score": 0.71
+  },
+  {
+   "file": "IMG20220226142519_jpg.rf.bb65a285149a9a70a1d5eeb3745e0eac.jpg",
+   "yunet_score": 0.631
+  },
+  {
+   "file": "IMG20220226142520_jpg.rf.583edb3f6194f741e1a69b50d322f6af.jpg",
+   "yunet_score": 0.8
+  },
+  {
+   "file": "IMG_20220228_234139_jpg.rf.8a94702a0eabc11eba5a3e4374c37561.jpg",
+   "yunet_score": 0.676
+  }
+ ]
+}
