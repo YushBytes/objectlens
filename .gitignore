@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+weights/*
+!weights/.gitkeep
+*.pt
+*.onnx
+runs/
+samples/*
+!samples/.gitkeep
+!samples/README.md

@@ -1,0 +1,9 @@
+# Verified on Windows 11, Python 3.12, CPU. For CPU-only torch install it first:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+flask==3.1.3
+ultralytics==8.4.254
+opencv-python==5.1.0.95
+numpy==2.5.5
+python-dotenv==1.2.4
+requests==2.34.2
+pytest==9.2.0
