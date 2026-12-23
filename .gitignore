@@ -13,3 +13,4 @@ samples/*
 !samples/README.md
 !samples/street_cc0.jpg
 !samples/peace_cc0.jpg
+build/

@@ -62,6 +62,9 @@ button, input, select { font: inherit; color: inherit; }
 .status.bad .dot { background: var(--danger); }
 .status.bad { color: var(--danger); }
 
+.demo-note { margin: 0; padding: 7px 20px; font-size: 12px; color: var(--muted); background: var(--raised); border-bottom: 1px solid var(--line); }
+.demo-note a { color: var(--accent); }
+
 /* Layout */
 .workspace {
   flex: 1;

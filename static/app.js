@@ -8,6 +8,7 @@ const LOCAL_FRAME_MAX = 640;     // webcam frames are downscaled to this width b
 const CLASS_LIST_LIMIT = 100;    // render at most this many class rows; search narrows the rest
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/bmp"];
 const IMAGE_EXT = /\.(jpe?g|png|webp|bmp)$/i;
+const DEMO = !!window.OBJECTLENS_DEMO; // static browser build: /api/* is served by browser-api.js
 
 const S = {
   config: { conf_default: 0.4, conf_min: 0.01, conf_max: 0.99, max_upload_mb: 10 },
@@ -85,7 +86,7 @@ function setOnline(ok) {
   if (S.online === ok) return;
   S.online = ok;
   $("status").className = `status ${ok ? "ok" : "bad"}`;
-  $("status-text").textContent = ok ? "Server online" : "Server offline";
+  $("status-text").textContent = DEMO ? (ok ? "Runs in your browser" : "Demo error") : ok ? "Server online" : "Server offline";
   if (ok && $("alert").dataset.kind === "offline") hideAlert();
 }
 
@@ -305,9 +306,12 @@ function renderMetrics() {
   $("m-net").textContent = r ? fmtMs(Math.max(0, r.rtt - t.total_ms)) : "–";
   $("m-hosted-row").hidden = !hosted;
   $("m-hosted").textContent = hosted ? fmtMs(t.hosted_roundtrip_ms) : "–";
+  $("m-total-label").textContent = DEMO ? "Total processing" : "Server processing";
+  $("m-net-row").hidden = DEMO; // no network in the browser build
   $("m-note").textContent = hosted
-    ? "Model inference is Roboflow's reported time. Roboflow round trip adds the internet upload and queueing. FPS is only measured for live camera."
-    : "Model inference runs on this computer. Network & overhead = request round trip − server processing. FPS counts frames the server finished in the last 3 s; still images have no FPS.";
+    ? "Inference time is reported by Roboflow; its round trip adds upload and queueing."
+    : DEMO ? "FPS: frames finished in the last 3 s (live camera only)."
+    : "FPS: frames finished in the last 3 s (live camera only). Network = round trip − server time.";
 }
 
 /* ---------- Overlay ---------- */
@@ -692,6 +696,7 @@ function updateModeUi() {
   }
   $("privacy").textContent = hosted
     ? "Hosted model: images and camera frames you send are uploaded to Roboflow's servers (external service). Your API key stays on the ObjectLens server."
+    : DEMO ? "Browser demo: images and camera frames are processed inside this browser tab and are never uploaded."
     : "Local model: images and frames are processed on this computer by the ObjectLens server and are not stored.";
   updateDownload();
 }

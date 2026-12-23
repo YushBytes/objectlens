@@ -26,7 +26,7 @@
 </svg>
 
 <header class="topbar">
-  <a class="brand" href="/" aria-label="ObjectLens home">
+  <a class="brand" href="./" aria-label="ObjectLens home">
     <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="28" height="28">
     <span class="wordmark">Object<span>Lens</span></span>
   </a>
@@ -39,6 +39,9 @@
     <button type="button" class="btn ghost" id="btn-info"><svg class="ic"><use href="#i-info"/></svg><span class="hide-sm">Models</span></button>
   </div>
 </header>
+{% if demo %}
+<p class="demo-note">Browser demo: YOLO26n runs entirely in this tab and nothing is uploaded. The open-vocabulary and gesture models need the <a href="{{ repo_url }}#local-installation">local app</a>.</p>
+{% endif %}
 
 <main class="workspace">
   <section class="viewport" aria-labelledby="stage-title">
@@ -167,12 +170,12 @@
       <dl class="metrics">
         <div><dt>Processed FPS</dt><dd id="m-fps">–</dd></div>
         <div><dt id="m-inf-label">Model inference</dt><dd id="m-inf">–</dd></div>
-        <div><dt>Server processing</dt><dd id="m-total">–</dd></div>
+        <div><dt id="m-total-label">Server processing</dt><dd id="m-total">–</dd></div>
         <div><dt>Request round trip</dt><dd id="m-rtt">–</dd></div>
-        <div><dt>Network &amp; overhead</dt><dd id="m-net">–</dd></div>
+        <div id="m-net-row"><dt>Network &amp; overhead</dt><dd id="m-net">–</dd></div>
         <div id="m-hosted-row" hidden><dt>Roboflow round trip</dt><dd id="m-hosted">–</dd></div>
       </dl>
-      <p class="muted small" id="m-note">FPS counts frames the server actually finished in the last 3 s. Still images have no FPS.</p>
+      <p class="muted small" id="m-note"></p>
     </section>
   </aside>
 </main>
@@ -193,6 +196,11 @@
 
 <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
 <div class="sr-only" id="sr" aria-live="polite"></div>
+{% if demo %}
+<script>window.OBJECTLENS_DEMO = true;</script>
+<script src="vendor/ort.wasm.min.js"></script>
+<script src="browser-api.js"></script>
+{% endif %}
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

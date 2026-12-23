@@ -1,0 +1,5 @@
+# Build-time tools for the browser demo (scripts/build_demo.py)
+onnx==1.24.0
+onnxslim==0.1.101
+onnxruntime==1.32.0
+ruff==0.17.8
