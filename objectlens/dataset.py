@@ -136,6 +136,43 @@ def download_roboflow(dest, api_key, workspace=REFERENCE["workspace"], project=R
     return dest
 
 
+# Unmodified CC BY 4.0 mirror of REFERENCE, published as a GitHub release so training works without an API key.
+MIRROR_URL = "https://github.com/YushBytes/objectlens/releases/download/dataset-rps-v1/objectlens_rps_v1_yolo.zip"
+MIRROR_SHA256 = "92bb59fc0b97f091e62e485b5fdac32cfe0b6b1efdcd63e6b47808a19300022b"
+MANIFEST = Path(__file__).resolve().parent.parent / "reports" / "dataset" / "manifest.csv"
+
+
+def fetch_zip(url, dest, sha256):
+    """Download a dataset ZIP, refuse it unless its SHA-256 matches, then extract it safely."""
+    import urllib.request
+    data = urllib.request.urlopen(url, timeout=600).read()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != sha256:
+        raise RuntimeError(f"dataset checksum mismatch: expected {sha256}, got {digest}")
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    tmp = dest / "_download.zip"
+    tmp.write_bytes(data)
+    try:
+        return extract_zip(tmp, dest)
+    finally:
+        tmp.unlink()
+
+
+def verify_against_manifest(root, manifest=MANIFEST):
+    """Check that every image matches the committed manifest (same files, same SHA-256)."""
+    expected = {r["file"]: r["sha256"] for r in csv.DictReader(open(manifest))}
+    actual = {}
+    for split in SPLITS:
+        for ip in (Path(root) / split / "images").glob("*"):
+            actual[ip.name] = hashlib.sha256(ip.read_bytes()).hexdigest()
+    missing = sorted(set(expected) - set(actual))
+    extra = sorted(set(actual) - set(expected))
+    changed = sorted(f for f in set(expected) & set(actual) if expected[f] != actual[f])
+    return {"expected": len(expected), "found": len(actual), "missing": missing, "extra": extra, "changed": changed,
+            "ok": not (missing or extra or changed)}
+
+
 def extract_zip(zip_path, dest):
     """Use a dataset ZIP uploaded by hand (same export format) instead of the API."""
     import zipfile

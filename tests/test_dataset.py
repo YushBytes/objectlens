@@ -228,3 +228,37 @@ def test_notebook_structure_and_secrets():
     for needed in ("training.train(", "training.evaluate(", "training.export_onnx(", "training.package(",
                    "training.verify_package(", "dataset.prepare(", "dataset.audit("):
         assert needed in joined, needed
+
+
+def test_fetch_zip_rejects_wrong_checksum_and_verifies_manifest(tmp_path):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    _make_dataset(raw)
+    archive = tmp_path / "ds.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        for p in raw.rglob("*"):
+            if p.is_file():
+                z.write(p, p.relative_to(raw).as_posix())
+    url = archive.resolve().as_uri()
+    with pytest.raises(RuntimeError, match="checksum mismatch"):
+        dataset.fetch_zip(url, tmp_path / "bad", "0" * 64)
+    root = dataset.fetch_zip(url, tmp_path / "good", hashlib.sha256(archive.read_bytes()).hexdigest())
+    rows = [{"file": p.name, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+            for s in ("train", "valid", "test") for p in (root / s / "images").glob("*")]
+    manifest = tmp_path / "manifest.csv"
+    with open(manifest, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["file", "sha256"])
+        w.writeheader()
+        w.writerows(rows)
+    assert dataset.verify_against_manifest(root, manifest)["ok"]
+    rows[0]["sha256"] = "0" * 64
+    with open(manifest, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["file", "sha256"])
+        w.writeheader()
+        w.writerows(rows)
+    assert dataset.verify_against_manifest(root, manifest)["changed"] == [rows[0]["file"]]
+
+
+def test_mirror_constants_are_pinned():
+    assert dataset.MIRROR_URL.startswith("https://github.com/YushBytes/objectlens/releases/download/")
+    assert len(dataset.MIRROR_SHA256) == 64
