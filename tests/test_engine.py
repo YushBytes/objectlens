@@ -221,3 +221,50 @@ def test_roboflow_class_validation_when_classes_configured(rf_env, monkeypatch):
     assert engine.model_classes("gestures") == ["rock", "paper"]
     with pytest.raises(DetectionError):
         engine.validate_classes("gestures", ["person"])
+
+
+# ---------- verified Roboflow response format (mocked; shape copied from a real 2026-12-23 response) ----------
+
+REAL_SHAPE = {
+    "inference_id": "x", "time": 0.066,
+    "resolved_model": {"model_id": engine.ROBOFLOW_DEFAULT_MODEL},
+    "image": {"width": 500, "height": 500},
+    "predictions": [{"x": 253.0, "y": 221.5, "width": 340.0, "height": 295.0, "confidence": 0.876,
+                     "class": " rock", "class_id": 3, "detection_id": "d"}],
+}
+
+
+def test_roboflow_default_model_and_server_time(monkeypatch):
+    monkeypatch.setenv("ROBOFLOW_API_KEY", "test-key")
+    monkeypatch.delenv("ROBOFLOW_MODEL_ID", raising=False)
+    monkeypatch.delenv("ROBOFLOW_CLASSES", raising=False)
+    seen = {}
+
+    def fake_post(url, **kw):
+        seen["url"] = url
+        return FakeResp(200, REAL_SHAPE)
+
+    monkeypatch.setattr(engine.requests, "post", fake_post)
+    r = engine.detect(np.zeros((500, 500, 3), np.uint8), "gestures", 0.4, ["rock"])
+    assert seen["url"].endswith(engine.ROBOFLOW_DEFAULT_MODEL)
+    assert r["detections"] == [{"class": "rock", "confidence": 0.876, "box": [83.0, 74.0, 423.0, 369.0]}]
+    assert r["summary"]["per_class"] == {"rock": 1}
+    t = r["timing"]
+    assert t["inference_ms"] == pytest.approx(66.0) and t["inference_includes_network"] is False
+    assert t["hosted_roundtrip_ms"] >= 0 and t["total_ms"] >= t["hosted_roundtrip_ms"]
+    out = engine.annotate(np.zeros((500, 500, 3), np.uint8), r["detections"])
+    assert out.any()
+
+
+def test_roboflow_default_classes_validated(monkeypatch):
+    monkeypatch.delenv("ROBOFLOW_MODEL_ID", raising=False)
+    monkeypatch.delenv("ROBOFLOW_CLASSES", raising=False)
+    assert engine.model_classes("gestures") == ["face", "paper", "peace-sign", "rock"]
+    with pytest.raises(DetectionError):
+        engine.validate_classes("gestures", ["person"])
+
+
+def test_custom_roboflow_model_does_not_inherit_default_classes(monkeypatch):
+    monkeypatch.setenv("ROBOFLOW_MODEL_ID", "other-project/2")
+    monkeypatch.delenv("ROBOFLOW_CLASSES", raising=False)
+    assert engine.model_classes("gestures") is None

@@ -83,7 +83,7 @@ def models():
     for key, info in engine.MODELS.items():
         item = {"id": key, "label": info["label"], "kind": info["kind"], "description": info["description"]}
         if info["kind"] == "roboflow":
-            item["available"] = bool(os.getenv("ROBOFLOW_API_KEY") and os.getenv("ROBOFLOW_MODEL_ID"))
+            item["available"] = bool(os.getenv("ROBOFLOW_API_KEY", "").strip())
         else:
             item["available"] = True  # weights are downloaded on first use
         out.append(item)

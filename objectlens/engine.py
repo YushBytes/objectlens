@@ -33,13 +33,17 @@ MODELS = {
     "gestures": {
         "label": "Hand gestures",
         "kind": "roboflow",
-        "description": "Hosted Roboflow model (set ROBOFLOW_MODEL_ID and ROBOFLOW_API_KEY in .env).",
+        "description": "Custom-trained YOLO26s gesture detector hosted on Roboflow "
+                       "(public Universe project, CC BY 4.0). Needs ROBOFLOW_API_KEY in .env.",
     },
 }
 
 CONF_MIN, CONF_MAX, CONF_DEFAULT = 0.01, 0.99, 0.40
 MAX_SIDE = 8000  # reject absurd dimensions (decompression bombs)
 ROBOFLOW_URL = "https://serverless.roboflow.com/{model_id}"
+# Verified 2026-12-23 via the Roboflow API: object-detection project, CC BY 4.0, 1,203 images.
+ROBOFLOW_DEFAULT_MODEL = "madhurrs-workspace/rockpaperscissors-szdkh-ipbu8-1-yolo26s-t1"
+ROBOFLOW_DEFAULT_CLASSES = "face,paper,peace-sign,rock"
 ROBOFLOW_TIMEOUT = 15
 
 
@@ -134,11 +138,9 @@ def _detect_yolo(key, img, conf):
 
 def _roboflow_config():
     key = os.getenv("ROBOFLOW_API_KEY", "").strip()
-    model_id = os.getenv("ROBOFLOW_MODEL_ID", "").strip().strip("/")
+    model_id = os.getenv("ROBOFLOW_MODEL_ID", "").strip().strip("/") or ROBOFLOW_DEFAULT_MODEL
     if not key:
         raise DetectionError("Hand gesture model is not configured: ROBOFLOW_API_KEY is missing in .env.", 503)
-    if not model_id:
-        raise DetectionError("Hand gesture model is not configured: ROBOFLOW_MODEL_ID is missing in .env.", 503)
     return key, model_id
 
 
@@ -163,7 +165,7 @@ def _detect_roboflow(img, conf):
         raise DetectionError("The hosted gesture model timed out. Try again.", 504)
     except requests.RequestException:
         raise DetectionError("Could not reach the hosted gesture model. Check your internet connection.", 503)
-    remote_ms = (time.perf_counter() - t0) * 1000
+    roundtrip_ms = (time.perf_counter() - t0) * 1000
 
     if resp.status_code in (401, 403):
         raise DetectionError("Roboflow rejected the API key or the key has no access to this model.", 502)
@@ -175,18 +177,21 @@ def _detect_roboflow(img, conf):
         log.warning("Roboflow returned HTTP %s", resp.status_code)
         raise DetectionError(f"The hosted gesture model returned an error (HTTP {resp.status_code}).", 502)
     try:
-        preds = resp.json()["predictions"]
+        body = resp.json()
         dets = []
-        for p in preds:  # x, y are box centres per Roboflow docs
+        for p in body["predictions"]:  # x, y are box centres per Roboflow docs
             x, y, w, h = float(p["x"]), float(p["y"]), float(p["width"]), float(p["height"])
             c = float(p["confidence"])
             if c < conf:
                 continue
-            dets.append({"class": str(p["class"]), "confidence": round(c, 4),
+            dets.append({"class": str(p["class"]).strip(), "confidence": round(c, 4),
                          "box": [round(x - w / 2, 1), round(y - h / 2, 1), round(x + w / 2, 1), round(y + h / 2, 1)]})
-    except (ValueError, KeyError, TypeError):
+        # "time" is Roboflow's server-side inference time in seconds (observed in real responses).
+        server_s = body.get("time")
+        server_ms = float(server_s) * 1000 if isinstance(server_s, (int, float)) else None
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise DetectionError("The hosted gesture model returned an unexpected response.", 502)
-    return dets, remote_ms
+    return dets, server_ms, roundtrip_ms
 
 
 # ---------- classes and filtering ----------
@@ -198,7 +203,10 @@ def model_classes(key):
         with _model_lock:
             names = _load_yolo(key).names
         return [names[i] for i in sorted(names)]
-    env = os.getenv("ROBOFLOW_CLASSES", "").strip()  # hosted API does not list classes
+    # The inference API does not list classes; default matches the verified project.
+    env = os.getenv("ROBOFLOW_CLASSES", "").strip()
+    if not env and os.getenv("ROBOFLOW_MODEL_ID", "").strip().strip("/") in ("", ROBOFLOW_DEFAULT_MODEL):
+        env = ROBOFLOW_DEFAULT_CLASSES
     return [c.strip() for c in env.split(",") if c.strip()] or None
 
 
@@ -248,24 +256,26 @@ def detect(img, model="coco", conf=CONF_DEFAULT, classes=None):
     t0 = time.perf_counter()
     info = get_model_info(model)
     classes = validate_classes(model, classes)
+    timing = {}
     if info["kind"] == "yolo":
         dets, model_ms = _detect_yolo(model, img, conf)
+        timing.update(inference_ms=round(model_ms, 1), inference_includes_network=False)
     else:
-        dets, model_ms = _detect_roboflow(img, conf)
+        dets, server_ms, roundtrip_ms = _detect_roboflow(img, conf)
+        # Prefer Roboflow's reported model time; fall back to the round trip (flagged) if absent.
+        timing.update(inference_ms=round(server_ms if server_ms is not None else roundtrip_ms, 1),
+                      inference_includes_network=server_ms is None,
+                      hosted_roundtrip_ms=round(roundtrip_ms, 1))
     dets = filter_detections(dets, classes)
     h, w = img.shape[:2]
+    timing["total_ms"] = round((time.perf_counter() - t0) * 1000, 1)
     return {
         "model": model,
         "width": w,
         "height": h,
         "detections": dets,
         "summary": summarize(dets, model, conf, classes),
-        "timing": {
-            "inference_ms": round(model_ms, 1),
-            # For hosted models inference time cannot be separated from the network round trip.
-            "inference_includes_network": info["kind"] == "roboflow",
-            "total_ms": round((time.perf_counter() - t0) * 1000, 1),
-        },
+        "timing": timing,
     }
 
 

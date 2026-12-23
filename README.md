@@ -10,7 +10,7 @@ Status: **Phase 1 (detection engine + backend) complete.** Phase 2 adds the full
 |---|---|---|---|---|
 | Common objects | `coco` | Ultralytics YOLO26n (`yolo26n.pt`) | Local CPU/GPU | 80 (COCO) |
 | Open vocabulary | `open` | Ultralytics YOLOE-11s prompt-free (`yoloe-11s-seg-pf.pt`) | Local CPU/GPU | 4,585 (read from the model) |
-| Hand gestures | `gestures` | Hosted Roboflow model (you configure it) | Roboflow cloud | Set by the chosen model |
+| Hand gestures | `gestures` | Custom-trained YOLO26s on Roboflow ([project](https://universe.roboflow.com/madhurrs-workspace/rockpaperscissors-szdkh-ipbu8), CC BY 4.0) | Roboflow cloud | 4: face, paper, peace-sign, rock |
 
 Weights download automatically into `weights/` the first time a model is used (5.3 MB and 26.7 MB). Weights are not committed to Git.
 
@@ -30,16 +30,24 @@ If you have an NVIDIA GPU, install the CUDA build of torch instead. Ultralytics 
 
 ### Hand gesture mode (Roboflow)
 
-1. Open a rock/paper/scissors object detection project on Roboflow Universe that has a **trained model** (it has a *Model*/*Deploy* tab).
-2. Copy its model ID (`project-slug/version`) and your API key into `.env`:
-   ```
-   ROBOFLOW_API_KEY=...
-   ROBOFLOW_MODEL_ID=project-slug/3
-   ROBOFLOW_CLASSES=paper,rock,scissors   # optional, enables class validation
-   ```
-3. Keep the key only in `.env`. It is sent in an `Authorization: Bearer` header from the server and never to the browser.
+1. Put your Roboflow API key in `.env` as `ROBOFLOW_API_KEY=...`. The model ID has a working default.
+2. The key is only read on the server and sent in an `Authorization: Bearer` header. It is never sent to the browser.
 
-The integration follows Roboflow's documented serverless API: `POST https://serverless.roboflow.com/{project}/{version}` with a base64 body. Confidence is sent on a 0–100 scale, and the response boxes are centre-based.
+Model details, checked on 2026-12-23 with a real API call:
+- **Model ID:** `madhurrs-workspace/rockpaperscissors-szdkh-ipbu8-1-yolo26s-t1` (custom-trained YOLO26s).
+- **Project:** public object-detection project, CC BY 4.0, 1,203 images.
+- **Classes and annotation counts:** rock 590, paper 421, peace-sign 307, face 177.
+
+Request format: `POST https://serverless.roboflow.com/{model_id}` with a base64 body. Confidence is sent on a 0–100 scale. Response boxes are centre-based. The response field `time` holds the model's server-side time, which is reported as `inference_ms`. The full HTTP round trip is reported separately as `hosted_roundtrip_ms`.
+
+**Reliability.** Tested on four Wikimedia Commons photos:
+- Rock: detected at 0.88.
+- Paper: misclassified as rock.
+- Peace sign: missed in both photos.
+
+The model probably works best on webcam-style close-ups like its training data. That still needs testing with a real webcam.
+
+**Alternative I tested and rejected.** Roboflow's general zero-shot segmentation workflow (`general-segmentation-api`) is not a gesture-trained model. On the same images it found peace-sign (0.81) but missed rock and paper, and it took about 2–3 s per call.
 
 ## API
 
@@ -78,7 +86,7 @@ Response:
 
 How to read the numbers:
 - `average_confidence` is the mean of the model's own scores. It is **not** accuracy.
-- `inference_ms` is model time only. For Roboflow it also includes the network round trip, which `inference_includes_network` flags.
+- `inference_ms` is model time only. For Roboflow it comes from the server-reported `time`. If that field is missing, it falls back to the round trip and sets `inference_includes_network: true`. `hosted_roundtrip_ms` is the full Roboflow HTTP call.
 - `total_ms` is server-side processing: validation, inference, filtering and summary.
 - Network latency is measured in the browser: round-trip time minus `total_ms`.
 - `processed_fps` counts the frames the server actually finished over a 3-second window. It is not `1 / inference_ms`.
@@ -140,4 +148,5 @@ samples/              your own test images (git-ignored)
 ## Credits
 
 - [Ultralytics](https://github.com/ultralytics/ultralytics) YOLO26 / YOLOE (AGPL-3.0).
+- Gesture model and dataset: [rockpaperscissors on Roboflow Universe](https://universe.roboflow.com/madhurrs-workspace/rockpaperscissors-szdkh-ipbu8), CC BY 4.0.
 - Functional inspiration: [madhurgrover-cs/yolo-object-detection](https://github.com/madhurgrover-cs/yolo-object-detection). No code was copied from it.
