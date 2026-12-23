@@ -34,12 +34,14 @@ def test_models_and_config(client):
     assert cfg["conf_min"] < cfg["conf_default"] < cfg["conf_max"]
 
 
+@pytest.mark.inference
 def test_classes_endpoint(client):
     d = client.get("/api/models/coco/classes").get_json()
     assert d["count"] == 80 and "person" in d["classes"]
     assert client.get("/api/models/nope/classes").status_code == 400
 
 
+@pytest.mark.inference
 def test_detect(client):
     r = post(client, "/api/detect", model="coco", conf="0.4")
     assert r.status_code == 200
@@ -48,6 +50,7 @@ def test_detect(client):
     assert d["summary"]["conf_threshold"] == 0.4
 
 
+@pytest.mark.inference
 def test_detect_class_filter(client):
     d = post(client, "/api/detect", classes=json.dumps(["person"])).get_json()
     assert set(d["summary"]["per_class"]) <= {"person"}
@@ -56,6 +59,7 @@ def test_detect_class_filter(client):
     assert post(client, "/api/detect", classes="not json").status_code == 400
 
 
+@pytest.mark.inference
 def test_annotated_download(client):
     r = post(client, "/api/detect/annotated?format=png", model="coco")
     assert r.status_code == 200 and r.mimetype == "image/png"
@@ -64,6 +68,7 @@ def test_annotated_download(client):
     assert post(client, "/api/detect/annotated?format=gif").status_code == 400
 
 
+@pytest.mark.inference
 def test_frame_fps(client):
     first = post(client, "/api/frame", session="cam1").get_json()
     second = post(client, "/api/frame", session="cam1").get_json()
@@ -114,7 +119,8 @@ def test_annotate_draws_given_result_without_inference(client, monkeypatch):
     r = annotate(client, DETS, model="gestures", filename="My photo.jpg")
     assert r.status_code == 200 and r.data[:8] == b"\x89PNG\r\n\x1a\n"
     assert "objectlens_My_photo_gestures.png" in r.headers["Content-Disposition"]
-    import cv2, numpy as np
+    import cv2
+    import numpy as np
     img = cv2.imdecode(np.frombuffer(r.data, np.uint8), cv2.IMREAD_COLOR)
     assert img.shape[:2] == (1080, 810)  # original size kept
     j = annotate(client, DETS, fmt="jpg")
@@ -137,6 +143,7 @@ def test_annotate_empty_detections_and_bad_image(client):
     assert annotate(client, DETS, fmt="gif").status_code == 400
 
 
+@pytest.mark.inference
 def test_hosted_frames_are_throttled(client, monkeypatch):
     calls = []
     fake = {"model": "gestures", "width": 1, "height": 1, "detections": [], "summary": {}, "timing": {}}
@@ -166,3 +173,17 @@ def test_api_key_never_exposed(monkeypatch):
               "/static/app.js", "/static/app.css")]
     assert all("SECRET-KEY-123" not in p for p in pages)
     assert c.get("/api/models").get_json()["models"][2]["available"] is True
+
+
+def test_annotate_exif_image_is_upright(client):
+    from PIL import Image
+    import cv2
+    import numpy as np
+    upright = Image.new("RGB", (300, 200), "white")
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    buf = io.BytesIO()
+    upright.transpose(Image.ROTATE_90).save(buf, "JPEG", exif=exif.tobytes())
+    r = annotate(client, [{"class": "x", "confidence": 0.5, "box": [0, 0, 290, 190]}], data=buf.getvalue())
+    out = cv2.imdecode(np.frombuffer(r.data, np.uint8), cv2.IMREAD_COLOR)
+    assert out.shape[:2] == (200, 300)  # drawn in the same orientation the boxes were computed in

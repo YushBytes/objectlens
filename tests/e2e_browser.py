@@ -155,6 +155,40 @@ def main():
         page.wait_for_timeout(2500)
         check("in-flight result from previous model discarded", text(page, "#r-total") == "–" and page.locator("#download").is_disabled())
 
+        # 7b. EXIF orientation, JPEG download, image replacement and reset (real inference)
+        from PIL import Image  # noqa: E402  (only needed here)
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        rotated = out / "street_exif6.jpg"
+        Image.open(SAMPLE).convert("RGB").transpose(Image.ROTATE_90).save(rotated, "JPEG", exif=exif.tobytes(), quality=95)
+        page.set_input_files("#file", str(SAMPLE))
+        page.wait_for_function("document.getElementById('photo').naturalWidth > 0")
+        page.click("#img-detect")
+        wait_result(page)
+        upright_counts = page.locator("#r-per-class li").all_inner_texts()
+        page.set_input_files("#file", str(rotated))  # replace image: previous result must disappear
+        check("replacing the image clears the old result", text(page, "#r-total") == "–" and page.locator("#download").is_disabled())
+        page.wait_for_function("document.getElementById('photo').naturalWidth > 0")
+        page.click("#img-detect")
+        wait_result(page)
+        box = page.evaluate("[document.getElementById('media').clientWidth, document.getElementById('media').clientHeight]")
+        nat = page.evaluate("[document.getElementById('photo').naturalWidth, document.getElementById('photo').naturalHeight]")
+        check("EXIF-rotated photo: same detections as upright", page.locator("#r-per-class li").all_inner_texts() == upright_counts,
+              page.locator("#r-per-class li").all_inner_texts())
+        check("EXIF-rotated photo: shown upright, boxes on server coordinates", nat == [1280, 934] and abs(box[0] / box[1] - 1280 / 934) < 0.01,
+              f"natural {nat}, box {box}")
+        page.screenshot(path=str(out / "04b-exif-rotated.png"))
+        page.select_option("#dl-format", "jpg")
+        with page.expect_download() as dl:
+            page.click("#download")
+        jpg = Image.open(dl.value.path())
+        check("annotated JPEG download, upright original size", dl.value.suggested_filename == "objectlens_street_exif6_coco.jpg"
+              and jpg.format == "JPEG" and jpg.size == (1280, 934), f"{dl.value.suggested_filename} {jpg.format} {jpg.size}")
+        page.select_option("#dl-format", "png")
+        page.click("#img-clear")
+        check("clear resets the image workspace", page.locator("#empty-image").is_visible() and text(page, "#r-total") == "–"
+              and page.locator("#img-detect").is_disabled())
+
         # 8. Live camera (fake device, real local inference)
         page.click("#mode-image")
         page.click("#mode-camera")

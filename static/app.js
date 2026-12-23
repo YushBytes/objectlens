@@ -326,7 +326,11 @@ function fitMedia() {
 
 function currentSourceSize() {
   if (S.mode === "camera" && S.stream && $("video").videoWidth) return { w: $("video").videoWidth, h: $("video").videoHeight };
-  if (S.mode === "image" && S.file && $("photo").naturalWidth) return { w: $("photo").naturalWidth, h: $("photo").naturalHeight };
+  if (S.mode === "image" && S.file && $("photo").naturalWidth) {
+    // The server's decoded size (EXIF orientation applied) is the coordinate system of the boxes.
+    const r = S.result?.data;
+    return r ? { w: r.width, h: r.height } : { w: $("photo").naturalWidth, h: $("photo").naturalHeight };
+  }
   return null;
 }
 
@@ -590,7 +594,7 @@ async function detectImage() {
     if (gen !== S.gen) return;
     S.result = { data, gen, rtt: performance.now() - t0, live: false, source: { blob: file, name: file.name } };
     renderResult();
-    drawOverlay();
+    fitMedia(); // re-fit to the server-decoded size, then draws the boxes
     announce(`${data.summary.total} object${data.summary.total === 1 ? "" : "s"} detected.`);
   } catch (e) {
     if (gen !== S.gen) return;
