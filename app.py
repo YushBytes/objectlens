@@ -66,7 +66,7 @@ def _read_request():
         try:
             classes = json.loads(raw)
         except ValueError:
-            raise DetectionError("'classes' must be a JSON list, e.g. [\"person\", \"dog\"].")
+            raise DetectionError("'classes' must be a JSON list, e.g. [\"person\", \"dog\"].") from None
     img = engine.decode_image(f.read())
     return img, model, conf, classes, f.filename or "image"
 
@@ -158,7 +158,7 @@ def annotate():
     try:
         dets = json.loads(request.form.get("detections", ""))
     except ValueError:
-        raise DetectionError("'detections' must be JSON.")
+        raise DetectionError("'detections' must be JSON.") from None
     dets = engine.validate_detections(dets)
     img = engine.decode_image(f.read())
     data = engine.encode_image(engine.annotate(img, dets), fmt)
@@ -192,4 +192,4 @@ def frame():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=int(os.getenv("PORT", 8765)), debug=False, threaded=True)
+    app.run(host="127.0.0.1", port=int(os.getenv("PORT", "8765")), debug=False, threaded=True)

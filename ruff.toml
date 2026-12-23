@@ -1,0 +1,10 @@
+line-length = 120
+extend-exclude = [".venv", "build"]
+
+[lint]
+select = ["E", "F", "W", "B"]
+ignore = ["E501", "B905"]  # long lines in tests and strict zip are style-only here
+
+[lint.per-file-ignores]
+"app.py" = ["E402"]  # load_dotenv() must run before importing the engine
+"tests/test_engine.py" = ["E402"]
