@@ -1,212 +1,192 @@
 # ObjectLens
 
-**Real-time object detection and visual intelligence.**
+Real-time object detection in the browser: live camera or uploaded images, three detection models, with each box, label, count and timing taken from actual inference.
 
-ObjectLens is a local web app for object detection on a live camera or uploaded images. It uses Ultralytics YOLO models running on your computer, plus a hosted Roboflow model for hand gestures.
+By **AYUSH RAHUL BIDWAI**, academic project *Real-Time Object Detection Using YOLO and Roboflow*.
 
-- Academic title: *Real-Time Object Detection Using YOLO and Roboflow*
-- Author: **AYUSH RAHUL BIDWAI**
-- Status: Phase 2 (web application) complete. Deployment is Phase 3 and has **not** been done yet.
+**Browser demo:** https://yushbytes.github.io/objectlens/ (YOLO26n only, runs entirely in your browser; the first visit downloads about 25 MB)
 
-![Image analysis with YOLO26n](docs/screenshots/image-analysis.jpg)
+![ObjectLens image analysis with YOLO26n](docs/screenshots/image-analysis.jpg)
 
-| Live camera | Model information | Mobile |
+## What it does
+
+- **Live camera.** Detection runs on your webcam. Camera access is requested only when you press Start. One frame is processed at a time, and the camera is released when you stop or leave the page.
+- **Image analysis.** Drop in or choose a JPEG, PNG, WebP or BMP file (up to 10 MB) and run detection on it. EXIF-rotated phone photos are handled correctly.
+- **Three models.** Common objects (YOLO26n), open vocabulary (YOLOE-11s, 4,585 classes) and hand gestures (a Roboflow-hosted YOLO26s).
+- **Class filtering.** Detect all classes, or only the ones you pick from a searchable list.
+- **Confidence threshold.** A slider sets the cut-off. It sends one request when you release it, not one per pixel of movement.
+- **Detection summary.** Total objects, unique classes, count per class, every confidence score and the mean confidence. The mean confidence is not accuracy.
+- **Performance.** Processed FPS on live camera, model inference time, server time, request round trip, and the hosted round trip for the gesture model.
+- **Annotated downloads.** PNG or JPEG at the original resolution, drawn from the result shown on screen.
+
+| Live camera | Model information | Browser demo | Mobile |
+|---|---|---|---|
+| ![](docs/screenshots/live-camera.jpg) | ![](docs/screenshots/model-info.jpg) | ![](docs/screenshots/browser-demo.jpg) | ![](docs/screenshots/mobile.jpg) |
+
+## Local app vs browser demo
+
+| | Local app (Flask) | Browser demo (GitHub Pages) |
 |---|---|---|
-| ![Live camera](docs/screenshots/live-camera.jpg) | ![Models](docs/screenshots/model-info.jpg) | ![Mobile](docs/screenshots/mobile.jpg) |
+| YOLO26n common objects | yes, PyTorch on CPU/GPU | yes, ONNX Runtime Web (WebAssembly) |
+| YOLOE-11s open vocabulary | yes | no, too large and slow for the browser |
+| Roboflow hand gestures | yes, with your API key | no, a private key cannot be published in a static site |
+| Where images go | your own computer (and Roboflow for gestures) | nowhere: processed in the browser tab |
+| Speed (this laptop) | about 20 FPS server-side and 14 FPS in the browser UI | about 4 FPS |
 
-## Features
-
-**Live camera**
-- The camera starts only when you press **Start camera**. You can pick between cameras if you have more than one.
-- Detection runs continuously, with at most one frame in flight at a time. There is no frame queue.
-- Boxes are scaled to the displayed video and keep the correct aspect ratio.
-- **Detect one frame** runs detection on a single snapshot.
-- **Download** saves the latest processed frame with its boxes.
-- The camera is released when you press Stop, switch to image mode or leave the page.
-
-**Image analysis**
-- Upload by file picker or drag and drop: JPEG, PNG, WebP or BMP, up to 10 MB.
-- The file type and size are checked in the browser and again on the server.
-- Detection runs only when you press **Detect objects**.
-- Downloads are full-resolution PNG or JPEG files. They are drawn from the exact result on screen, with no second inference.
-
-**Models**
-- Choose between three models (below). The **Models** dialog shows each model's classes, trade-offs, limitations and attribution.
-- Switching models clears the current result and class filter. An in-flight result from the previous model is discarded.
-
-**Class filtering**
-- **All classes** (no filter) and **Only selected** are separate modes.
-- In **Only selected** mode, an empty selection returns no detections and says so.
-- Classes are searchable. The list shows at most 100 rows at a time, so YOLOE's 4,585 classes stay fast.
-- Selected classes appear as removable chips.
-
-**Confidence threshold**
-- The slider updates its label while you drag but sends a request only when you release it.
-- **Reset to default** restores the server's default value.
-
-**Results**
-- Total objects, number of classes, count per class, each detection's confidence, and the mean confidence.
-- The mean confidence is the average of the model's own scores. It is **not** accuracy.
-- Each result shows the model, threshold and time it came from.
-- If settings change after a hosted result, it is marked stale. ObjectLens won't automatically spend credits to refresh it.
-
-**Performance**
-- **Processed FPS** (live camera only) counts frames the server actually finished.
-- **Model inference** is the model's own time.
-- **Server processing** is the total time the server spent on the request.
-- **Request round trip** is measured in the browser. **Network & overhead** is round trip minus server time.
-- For the hosted model, the **Roboflow round trip** is shown on its own line.
-
-**Errors**
-- Clear messages for:
-  - camera permission denied, not found, in use or disconnected
-  - unsupported browser
-  - server offline, with a retry button
-  - invalid or corrupted images and oversized files
-  - a missing API key
-  - Roboflow rejecting the key, rate-limiting (429) or timing out
-  - unexpected server errors
-- No stack traces or credentials ever reach the browser.
-
-**Accessibility**
-- Keyboard-operable controls with visible focus outlines and labelled inputs.
-- Status announcements through a polite live region.
-- Responsive layouts at 1440, 1024 and 390 px wide.
+The demo runs the same `index.html`, `app.js` and `app.css` as the local app. A small shim, `demo/browser-api.js`, answers the app's `/api` calls in the browser instead of on a server. On the CC0 test photo its detections match the server's to within 0.01 confidence.
 
 ## Models
 
-| Mode | Model | Runs | Classes | Notes |
-|---|---|---|---|---|
-| Common objects (default) | Ultralytics **YOLO26n** | Local | 80 (COCO) | Fastest. Recommended for live camera on a CPU. |
-| Open vocabulary | Ultralytics **YOLOE-11s prompt-free** | Local | 4,585 (read from the model) | About 4× slower. Best for still images. |
-| Hand gestures | **YOLO26s** trained on Roboflow by a third party | Hosted (Roboflow) | face, paper, peace-sign, rock | Needs internet and `ROBOFLOW_API_KEY`. Uses API credits. |
+| Model | Runs | Classes | Notes |
+|---|---|---|---|
+| Ultralytics **YOLO26n** (pretrained) | local | 80 COCO classes | default; best for live camera |
+| Ultralytics **YOLOE-11s prompt-free** (pretrained) | local | 4,585 | about 4× slower; better for still images |
+| **Rock-paper-scissors YOLO26s** on Roboflow, trained by a third party | hosted | face, paper, peace-sign, rock | needs internet and `ROBOFLOW_API_KEY`; uses API credits |
 
-ObjectLens uses pretrained and externally trained models. It does not train its own.
+ObjectLens trains no models. It integrates pretrained and externally trained ones.
 
-**Gesture model limits.** The model ID is `madhurrs-workspace/rockpaperscissors-szdkh-ipbu8-1-yolo26s-t1`. In a small check on 4 Wikimedia photos:
-- Rock: detected at 0.88.
-- Paper: labelled as rock.
-- Peace sign: missed in both photos.
+The gesture model (`madhurrs-workspace/rockpaperscissors-szdkh-ipbu8-1-yolo26s-t1`) was only checked on four still photos. It found the rock, labelled paper as rock and missed both peace signs. It has not been tested on a live webcam (see [Limitations](#limitations)). Accuracy figures published for its dataset are not ObjectLens measurements.
 
-It may do better on webcam close-ups like its training data, but that has not been verified. Accuracy figures published for its dataset are not ObjectLens measurements.
+## Local installation
 
-**Hosted safeguards**
-- Live gesture detection never starts automatically, including after a model switch. You press **Start hosted detection**.
-- While it runs, a "Sending frames to Roboflow" notice is shown.
-- The browser waits at least 1.5 s between frames. The server also enforces a 1 s minimum across all sessions and returns 429 if it's exceeded.
-- Pausing aborts the request in flight.
-
-## Measured performance
-
-Measured on a Ryzen 5 5600H laptop, CPU only, 640 px model input. These are single runs; expect different numbers on other machines.
-
-| Model | Still image inference | Live camera (browser, 640×480 frames) |
-|---|---|---|
-| YOLO26n | about 50–120 ms per frame, 230 ms on a 1280 px photo | 10–11 processed FPS |
-| YOLOE-11s-pf | about 200–600 ms | about 4 FPS (measured in the engine loop) |
-| Gesture model (hosted) | 59–66 ms reported by Roboflow, 1.4–1.8 s round trip | limited to ≤ 0.67 FPS by design |
-
-## Setup (Windows)
+Requirements: Windows, macOS or Linux, Python 3.12. A GPU is optional.
 
 ```powershell
+git clone https://github.com/YushBytes/objectlens.git
+cd objectlens
 py -3.12 -m venv .venv
-.venv\Scripts\activate
+.venv\Scripts\activate                     # macOS/Linux: source .venv/bin/activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
-copy .env.example .env      # then add ROBOFLOW_API_KEY for the gesture model
+copy .env.example .env                     # macOS/Linux: cp .env.example .env
 python app.py
 ```
 
-Then open **http://127.0.0.1:8765**. Use this address or `localhost`, because browsers only allow camera access on secure or local pages.
+Open **http://127.0.0.1:8765**. Use that address or `localhost`, because browsers only allow the camera on secure or local pages.
 
-- Weights (5.3 MB and 26.7 MB) download into `weights/` the first time each model is used.
+- The model weights (5.3 MB and 26.7 MB) download into `weights/` the first time each model is used.
 - With an NVIDIA GPU, install the CUDA build of torch instead and Ultralytics will use it.
-- The server only listens on 127.0.0.1. Don't expose it publicly: it is Flask's development server.
+- The server only listens on 127.0.0.1. It is Flask's development server, so don't expose it to the internet.
 
 ### Configuration (`.env`)
 
 | Variable | Purpose |
 |---|---|
-| `ROBOFLOW_API_KEY` | Required for the gesture model. Stays on the server and is never sent to the browser. |
-| `ROBOFLOW_MODEL_ID`, `ROBOFLOW_CLASSES` | Optional: a different hosted model and its class names. |
-| `OBJECTLENS_COCO_WEIGHTS`, `OBJECTLENS_OPEN_WEIGHTS` | Optional: different local weights. |
+| `ROBOFLOW_API_KEY` | Needed for the gesture model. Read only by the server and never sent to the browser. |
+| `ROBOFLOW_MODEL_ID`, `ROBOFLOW_CLASSES` | Optional: use a different hosted model, with its class names. |
+| `OBJECTLENS_COCO_WEIGHTS`, `OBJECTLENS_OPEN_WEIGHTS` | Optional: use different local weights. |
 | `PORT` | Server port (default 8765). |
 
-### Trying the gesture model on your webcam
+### Roboflow setup
 
-1. Choose **Hand gestures**, then press **Start camera**.
-2. Press **Start hosted detection**. Frames now go to Roboflow, about one every 1.5 s, and each one uses API credits.
-3. Hold up **rock** (fist), **paper** (flat open hand) and **peace-sign** (two fingers) in turn. Keep each one about 30–60 cm from the camera, with your palm facing it, for a few seconds.
-4. Press **Pause detection** when you're done, then **Stop**.
+1. Create a free Roboflow account and copy your API key from the workspace settings.
+2. Put it in `.env` as `ROBOFLOW_API_KEY=...`, then restart `python app.py`.
+3. The **Hand gestures** model card becomes selectable. The model ID already defaults to the public rock-paper-scissors model.
 
-## Privacy
+Every hosted request uses Roboflow credits, so ObjectLens is deliberately conservative:
+- Live hosted detection never starts on its own. It waits for **Start hosted detection**.
+- The browser waits at least 1.5 s between frames, and the server refuses more than one hosted frame per second.
+- Pausing cancels the request in flight.
 
-- With the local models, images and frames go only to the ObjectLens server on your computer. Nothing is stored: uploads are processed in memory.
-- With the gesture model, the images and frames you send are uploaded to Roboflow, an external service. The UI shows a notice whenever this happens.
-- The Roboflow key is read from `.env` on the server and sent to Roboflow in an `Authorization` header. It is never in HTML, JavaScript, browser storage, API responses or error messages. `.env` is git-ignored.
+## Usage
 
-## API
+1. Pick a model, set the confidence threshold and, if you want, choose specific classes.
+2. **Live camera:** press **Start camera**. Local models start detecting immediately. For gestures, press **Start hosted detection** and show rock, paper or peace-sign about 30–60 cm from the camera, palm facing it.
+3. **Image analysis:** drop an image or press **Choose**, then **Detect objects**.
+4. **Download** saves the annotated image. For live camera, it saves the latest processed frame.
 
-All errors return `{"error": "..."}` with a meaningful HTTP status.
+The **Models** button explains each model's task, classes, trade-offs, limitations and attribution.
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/api/health` | Server status, loaded models, whether a hosted key is configured |
-| GET | `/api/models` | Models, availability (with the reason if unavailable), task, trade-offs, attribution |
-| GET | `/api/models/<id>/classes` | Each model's actual class names |
-| GET | `/api/config` | Confidence range and default, upload limits |
-| POST | `/api/detect` | Detect objects in an image (multipart: `image`, `model`, `conf`, optional `classes` as a JSON list) |
-| POST | `/api/frame` | Same as detect for camera frames, plus `session` and `processed_fps`. Hosted frames are limited to one per second. |
-| POST | `/api/annotate?format=png\|jpg` | Draw an existing result (`image`, `model`, `detections`) without re-running the model |
-| POST | `/api/detect/annotated?format=png\|jpg` | Detect and return an annotated image in one call |
+## Architecture
 
-For `classes`: leave it out for all classes. `[]` selects no classes and returns no detections.
+```
+Browser (templates/index.html, static/app.js, static/app.css)
+  ├─ camera: getUserMedia → canvas → JPEG → POST /api/frame   (one request in flight)
+  ├─ image:  file → POST /api/detect, then POST /api/annotate for the download
+  └─ draws boxes on a <canvas> overlay, scaled from image to display coordinates
+Flask (app.py)
+  └─ objectlens/engine.py
+       ├─ YOLO26n / YOLOE via Ultralytics, loaded once, run on one inference thread
+       ├─ Roboflow serverless API via requests (key stays server-side)
+       └─ class filtering, summaries, annotation (OpenCV), processed-FPS meter
+Static demo (build/demo, generated by scripts/build_demo.py)
+  └─ same frontend + demo/browser-api.js + YOLO26n ONNX + onnxruntime-web
+```
+
+API endpoints:
+- `GET /api/health`, `/api/config`, `/api/models`, `/api/models/<id>/classes`
+- `POST /api/detect`, `/api/frame`, `/api/annotate`, `/api/detect/annotated`
+
+All errors return `{"error": "..."}` with a meaningful HTTP status. Stack traces and credentials never reach the client.
 
 ## Testing
 
 ```powershell
-pytest -q                    # 60 tests: engine, endpoints, error paths. Roboflow is mocked.
-
-# Browser end-to-end check. Needs `pip install playwright` and Edge or Chrome.
-# With the server running:
-python tests/e2e_browser.py --fake-video cam.y4m --out shots/  [--hosted-image rock.jpg]
+pip install -r requirements-dev.txt
+pytest -q                      # 68 tests
+pytest -q -m "not inference"   # 53 pure and mocked tests: no weights, Roboflow always mocked
+pytest -q -m inference         # 15 tests with real local YOLO inference
 ```
 
-- The browser check (39 checks) runs real local inference.
-- It uses a fake camera device fed from a `.y4m` video file.
-- Hosted throttling, 429 handling and server-offline handling are tested with network mocks, labelled MOCK in its output.
-- `--hosted-image` adds exactly one real Roboflow request.
+Browser checks run in Microsoft Edge or Chrome and need `pip install playwright pillow requests`:
+- `tests/e2e_browser.py`: 43 checks on the local app, with a fake camera fed from a video file.
+- `tests/e2e_demo.py`: 15 checks on the static demo, including detection parity with the server.
 
-## Project layout
+Hosted throttling, 429 handling and offline states are tested with network mocks (labelled MOCK in the output), so no Roboflow credits are used.
 
+CI runs the following on every push, with no secrets and no hosted inference:
+- ruff
+- JavaScript syntax checks
+- the mocked tests
+- real YOLO26n CPU inference
+
+A second workflow builds the browser demo and deploys it to GitHub Pages.
+
+To build the demo yourself:
+
+```powershell
+python scripts/build_demo.py
+python -m http.server 8766 --directory build/demo --bind 127.0.0.1
 ```
-app.py                  Flask app and API
-objectlens/engine.py    models, inference, filtering, summaries, annotation, FPS
-templates/index.html    application shell
-static/app.js, app.css  frontend (vanilla JS, no build step, no CDN)
-static/logo.svg         ObjectLens mark
-tests/                  pytest suite + browser e2e script
-samples/                CC0 sample images (see samples/README.md)
-docs/screenshots/       README screenshots
-weights/                downloaded model weights (git-ignored)
-```
 
-## Roadmap
+## Measured performance
 
-1. **Phase 1, done:** detection engine, Flask API, class filtering, summaries, annotation, metrics, error handling.
-2. **Phase 2, done:** original responsive web application, live camera, image analysis, hosted safeguards, end-to-end checks.
-3. **Phase 3:** end-to-end testing on more hardware, optimisation, deployment, academic documentation.
+Measured on an HP laptop (AMD Ryzen 5 5600H, CPU only, Windows 11), at 640 px model input. These are single-machine measurements, not benchmarks.
 
-Deployment notes for Phase 3:
-- GitHub Pages cannot run Flask.
-- A free demo would need either a free CPU host (slow, with cold starts) or the local models exported to ONNX and run in the browser.
-- The hosted gesture model always needs a server, to keep the API key private.
+| What | Result |
+|---|---|
+| YOLO26n through `/api/frame`, 640×467 JPEG | 42 ms median inference, 48 ms round trip, ~20 processed FPS (30 requests) |
+| YOLO26n live in the browser UI (fake camera, same laptop) | 14.4 processed FPS |
+| YOLOE-11s-pf, webcam-sized frames | ~200 ms inference, ~4 FPS |
+| Gesture model (Roboflow) | 59–66 ms reported by Roboflow, 1.4–1.8 s round trip; capped at ≤ 0.67 FPS by design |
+| Browser demo, YOLO26n WebAssembly (single thread) | 200–330 ms per frame, ~4 FPS |
 
-## License and attribution
+One measured optimisation: running every PyTorch prediction on a single long-lived thread, instead of Flask's new thread per request, cut median inference from 56–72 ms to 42 ms in the same benchmark.
 
-- ObjectLens's original source code is licensed under **AGPL-3.0** (see `LICENSE`), matching its Ultralytics dependency.
-- That license covers only this repository's code. It grants no rights to separately licensed model weights, datasets or third-party services. They keep their own terms:
-  - [Ultralytics](https://github.com/ultralytics/ultralytics) YOLO26 and YOLOE code and pretrained weights: AGPL-3.0, or an Ultralytics Enterprise license.
-  - Gesture model and dataset: [rockpaperscissors on Roboflow Universe](https://universe.roboflow.com/madhurrs-workspace/rockpaperscissors-szdkh-ipbu8) by madhurrs-workspace, **CC BY 4.0**. ObjectLens did not train it.
-  - Sample images: CC0 photos from Wikimedia Commons / Unsplash (see `samples/README.md`).
-- Functional inspiration: [madhurgrover-cs/yolo-object-detection](https://github.com/madhurgrover-cs/yolo-object-detection). No code, UI or assets were copied.
+## Limitations
+
+- The gesture model's quality is unknown beyond a four-photo check (1 of 4 correct). A live-webcam test was attempted, but another application held the camera, so it is still unverified.
+- In the browser, the physical webcam has not been verified end to end. Live-camera checks used Chromium's fake camera, and the real camera was blocked by another app during testing. The physical camera was used successfully outside the browser in Phase 1, through OpenCV.
+- YOLOE fine-grained labels can overlap (for example "footwear" and "leather shoe").
+- The browser demo is single-threaded, because GitHub Pages cannot enable cross-origin isolation. It offers only YOLO26n.
+- The local server is a development server meant for a single local user.
+
+## Privacy and security
+
+- Local models process images on your own machine. Uploads are handled in memory and never saved.
+- The gesture model sends the images or frames you choose to Roboflow. The UI says so whenever it happens.
+- The Roboflow key exists only in `.env`, which is git-ignored, and on the server. It is not in the HTML, JavaScript, browser storage, API responses, error messages, the static demo or Git history.
+- The server checks uploads by decoding them and limits them to 10 MB and 8000 px. It validates every parameter, renders server text with `textContent`, binds to localhost and runs with debug mode off.
+- `pip-audit` found no known vulnerabilities in the runtime dependencies, apart from Pillow 13.0.0 (CVE-2026-137940, no fixed release yet). ObjectLens decodes uploads with OpenCV, not Pillow.
+
+## Attribution and license
+
+- **ObjectLens source code:** AGPL-3.0 (`LICENSE`), matching its Ultralytics dependency. The license covers this repository's code only. Models, datasets and services keep their own terms:
+  - **Ultralytics YOLO26 and YOLOE** code and pretrained weights: AGPL-3.0 (or an Ultralytics Enterprise license). The browser demo publishes an ONNX export of YOLO26n under the same terms.
+  - **Gesture model and dataset:** [rockpaperscissors](https://universe.roboflow.com/madhurrs-workspace/rockpaperscissors-szdkh-ipbu8) by madhurrs-workspace on Roboflow Universe, CC BY 4.0.
+  - **ONNX Runtime Web** 1.31.1: MIT. It is downloaded at build time and its license is included in the demo.
+  - **Sample images:** CC0 photos from Wikimedia Commons / Unsplash (`samples/README.md`).
+  - **Icons and logo:** drawn for this project.
+- **Inspiration:** [madhurgrover-cs/yolo-object-detection](https://github.com/madhurgrover-cs/yolo-object-detection) suggested the product idea. No code, UI or assets were copied.
+
+Academic documents: [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) and [docs/VIVA_GUIDE.md](docs/VIVA_GUIDE.md).
