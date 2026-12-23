@@ -8,3 +8,4 @@ ignore = ["E501", "B905"]  # long lines in tests and strict zip are style-only h
 [lint.per-file-ignores]
 "app.py" = ["E402"]  # load_dotenv() must run before importing the engine
 "tests/test_engine.py" = ["E402"]
+"*.ipynb" = ["E401", "E402", "E701", "E702", "E741"]  # compact notebook cells
