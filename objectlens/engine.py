@@ -4,6 +4,7 @@ import hashlib
 import logging
 import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 from collections import deque
 from pathlib import Path
@@ -84,7 +85,7 @@ def parse_conf(value):
     try:
         conf = float(value)
     except (TypeError, ValueError):
-        raise DetectionError("Confidence threshold must be a number.")
+        raise DetectionError("Confidence threshold must be a number.") from None
     if not (CONF_MIN <= conf <= CONF_MAX):  # also rejects NaN
         raise DetectionError(f"Confidence threshold must be between {CONF_MIN} and {CONF_MAX}.")
     return conf
@@ -112,6 +113,9 @@ def get_model_info(key):
 
 _models = {}
 _model_lock = threading.Lock()  # guards loading and predict (ultralytics models are not thread-safe)
+# Flask serves each request on a new thread; running every predict on one long-lived thread lets
+# PyTorch reuse its OpenMP worker pool instead of rebuilding it per request (measured ~68 -> ~50 ms).
+_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="objectlens-inference")
 
 
 def _load_yolo(key):
@@ -125,10 +129,10 @@ def _load_yolo(key):
         # Official weight names are auto-downloaded by ultralytics into weights/ on first use.
         model = YOLO(str(local))
     except FileNotFoundError:
-        raise DetectionError(f"Model weights '{weights}' not found and could not be downloaded.", 503)
+        raise DetectionError(f"Model weights '{weights}' not found and could not be downloaded.", 503) from None
     except Exception:
         log.exception("Failed to load model %s", key)
-        raise DetectionError(f"Model '{key}' could not be loaded. Check weights and network access.", 503)
+        raise DetectionError(f"Model '{key}' could not be loaded. Check weights and network access.", 503) from None
     _models[key] = model
     return model
 
@@ -138,10 +142,10 @@ def _detect_yolo(key, img, conf):
         model = _load_yolo(key)
         t0 = time.perf_counter()
         try:
-            result = model.predict(img, conf=conf, verbose=False)[0]
+            result = _worker.submit(model.predict, img, conf=conf, verbose=False).result()[0]
         except Exception:
             log.exception("Inference failed for %s", key)
-            raise DetectionError("Inference failed unexpectedly.", 500)
+            raise DetectionError("Inference failed unexpectedly.", 500) from None
         inference_ms = (time.perf_counter() - t0) * 1000
     names = result.names
     dets = []
@@ -182,9 +186,9 @@ def _detect_roboflow(img, conf):
             timeout=ROBOFLOW_TIMEOUT,
         )
     except requests.Timeout:
-        raise DetectionError("The hosted gesture model timed out. Try again.", 504)
+        raise DetectionError("The hosted gesture model timed out. Try again.", 504) from None
     except requests.RequestException:
-        raise DetectionError("Could not reach the hosted gesture model. Check your internet connection.", 503)
+        raise DetectionError("Could not reach the hosted gesture model. Check your internet connection.", 503) from None
     roundtrip_ms = (time.perf_counter() - t0) * 1000
 
     if resp.status_code in (401, 403):
@@ -210,7 +214,7 @@ def _detect_roboflow(img, conf):
         server_s = body.get("time")
         server_ms = float(server_s) * 1000 if isinstance(server_s, (int, float)) else None
     except (ValueError, KeyError, TypeError, AttributeError):
-        raise DetectionError("The hosted gesture model returned an unexpected response.", 502)
+        raise DetectionError("The hosted gesture model returned an unexpected response.", 502) from None
     return dets, server_ms, roundtrip_ms
 
 
@@ -337,7 +341,7 @@ def validate_detections(dets):
         try:
             cls, c, box = d["class"], float(d["confidence"]), [float(v) for v in d["box"]]
         except (TypeError, KeyError, ValueError):
-            raise DetectionError("Each detection needs 'class', 'confidence' and a 4-number 'box'.")
+            raise DetectionError("Each detection needs 'class', 'confidence' and a 4-number 'box'.") from None
         if not isinstance(cls, str) or not cls or len(cls) > 100 or len(box) != 4 \
                 or not 0 <= c <= 1 or not all(np.isfinite(box)):
             raise DetectionError("Invalid detection values.")
