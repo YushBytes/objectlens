@@ -27,6 +27,10 @@ logging.basicConfig(level=logging.INFO)
 _sessions = {}  # webcam session id -> (FpsMeter, last_seen)
 _sessions_lock = threading.Lock()
 SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+# Hosted (Roboflow) webcam frames are rate-limited server-side too, across all sessions,
+# so a misbehaving client cannot burn API credits. The browser waits longer than this.
+HOSTED_MIN_INTERVAL = 1.0
+_hosted_last = [0.0]
 
 
 @app.errorhandler(DetectionError)
@@ -67,6 +71,23 @@ def _read_request():
     return img, model, conf, classes, f.filename or "image"
 
 
+def _download_name(filename, model, fmt):
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(filename).stem).strip("_")[:40] or "image"
+    return f"objectlens_{stem}_{model}.{fmt}"
+
+
+def _send_image(data, fmt, name):
+    return send_file(BytesIO(data), mimetype=f"image/{'jpeg' if fmt == 'jpg' else 'png'}",
+                     as_attachment=True, download_name=name)
+
+
+def _fmt():
+    fmt = request.args.get("format", "png").lower()
+    if fmt not in ("png", "jpg"):
+        raise DetectionError("format must be 'png' or 'jpg'.")
+    return fmt
+
+
 @app.get("/")
 def index():
     return render_template("index.html")
@@ -74,18 +95,19 @@ def index():
 
 @app.get("/api/health")
 def health():
-    return jsonify(status="ok", loaded_models=sorted(engine._models))
+    return jsonify(status="ok", loaded_models=sorted(engine._models),
+                   hosted_configured=bool(os.getenv("ROBOFLOW_API_KEY", "").strip()))
 
 
 @app.get("/api/models")
 def models():
     out = []
     for key, info in engine.MODELS.items():
-        item = {"id": key, "label": info["label"], "kind": info["kind"], "description": info["description"]}
-        if info["kind"] == "roboflow":
-            item["available"] = bool(os.getenv("ROBOFLOW_API_KEY", "").strip())
-        else:
-            item["available"] = True  # weights are downloaded on first use
+        item = {"id": key, **{k: v for k, v in info.items() if k != "weights"}}
+        item["available"], item["unavailable_reason"] = True, None  # local weights download on first use
+        if info["kind"] == "roboflow" and not os.getenv("ROBOFLOW_API_KEY", "").strip():
+            item["available"] = False
+            item["unavailable_reason"] = "Add ROBOFLOW_API_KEY to the .env file and restart the server."
         out.append(item)
     return jsonify(models=out)
 
@@ -113,18 +135,34 @@ def detect():
 
 @app.post("/api/detect/annotated")
 def detect_annotated():
-    fmt = request.args.get("format", "png").lower()
-    if fmt not in ("png", "jpg"):
-        raise DetectionError("format must be 'png' or 'jpg'.")
+    fmt = _fmt()
     img, model, conf, classes, filename = _read_request()
     result = engine.detect(img, model, conf, classes)
     data = engine.encode_image(engine.annotate(img, result["detections"]), fmt)
-    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(filename).stem)[:40] or "image"
-    resp = send_file(BytesIO(data), mimetype=f"image/{'jpeg' if fmt == 'jpg' else 'png'}",
-                     as_attachment=True, download_name=f"objectlens_{stem}_{model}.{fmt}")
+    resp = _send_image(data, fmt, _download_name(filename, model, fmt))
     resp.headers["X-Detections"] = str(result["summary"]["total"])
     resp.headers["X-Inference-Ms"] = str(result["timing"]["inference_ms"])
     return resp
+
+
+@app.post("/api/annotate")
+def annotate():
+    """Draw an existing result (from /api/detect or /api/frame) on its image. No new inference,
+    so the download always matches what the user saw and never re-calls a hosted model."""
+    fmt = _fmt()
+    f = request.files.get("image")
+    if f is None:
+        raise DetectionError("Missing 'image' file field.")
+    model = request.form.get("model", "coco")
+    engine.get_model_info(model)
+    try:
+        dets = json.loads(request.form.get("detections", ""))
+    except ValueError:
+        raise DetectionError("'detections' must be JSON.")
+    dets = engine.validate_detections(dets)
+    img = engine.decode_image(f.read())
+    data = engine.encode_image(engine.annotate(img, dets), fmt)
+    return _send_image(data, fmt, _download_name(request.form.get("filename") or f.filename or "image", model, fmt))
 
 
 @app.post("/api/frame")
@@ -134,6 +172,14 @@ def frame():
     if not SESSION_RE.match(session):
         raise DetectionError("Missing or invalid 'session' id (1-64 letters, digits, - or _).")
     img, model, conf, classes, _ = _read_request()
+    if engine.MODELS[model]["kind"] == "roboflow":
+        with _sessions_lock:
+            wait = HOSTED_MIN_INTERVAL - (time.perf_counter() - _hosted_last[0])
+            if wait > 0:
+                resp = jsonify(error="Hosted frames are limited to one per second. Slow down.")
+                resp.headers["Retry-After"] = "1"
+                return resp, 429
+            _hosted_last[0] = time.perf_counter()
     result = engine.detect(img, model, conf, classes)
     now = time.perf_counter()
     with _sessions_lock:

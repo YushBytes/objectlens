@@ -23,18 +23,38 @@ MODELS = {
         "kind": "yolo",
         "weights": os.getenv("OBJECTLENS_COCO_WEIGHTS", "yolo26n.pt"),
         "description": "YOLO26 nano pretrained on COCO (80 classes). Runs locally.",
+        "name": "YOLO26n",
+        "task": "Object detection (COCO)",
+        "execution": "local",
+        "tradeoff": "Fastest model. Recommended for live camera on a CPU.",
+        "limitations": "Only the 80 COCO categories.",
+        "attribution": "Ultralytics YOLO26, pretrained weights (AGPL-3.0).",
     },
     "open": {
         "label": "Open vocabulary",
         "kind": "yolo",
         "weights": os.getenv("OBJECTLENS_OPEN_WEIGHTS", "yoloe-11s-seg-pf.pt"),
         "description": "YOLOE-11 small, prompt-free (built-in large vocabulary). Runs locally.",
+        "name": "YOLOE-11s prompt-free",
+        "task": "Open-vocabulary object detection",
+        "execution": "local",
+        "tradeoff": "Much larger vocabulary but roughly 4x slower than YOLO26n. Best for still images.",
+        "limitations": "Fine-grained labels can be inconsistent or overlap (e.g. 'footwear' and 'leather shoe').",
+        "attribution": "Ultralytics YOLOE, pretrained prompt-free weights (AGPL-3.0).",
     },
     "gestures": {
         "label": "Hand gestures",
         "kind": "roboflow",
         "description": "Custom-trained YOLO26s gesture detector hosted on Roboflow "
                        "(public Universe project, CC BY 4.0). Needs ROBOFLOW_API_KEY in .env.",
+        "name": "Rock-paper-scissors YOLO26s (Roboflow)",
+        "task": "Hand gesture detection",
+        "execution": "hosted",
+        "tradeoff": "Images are sent to Roboflow. About 1-2 s per request including network; uses API credits.",
+        "limitations": "Trained by a third party, not by ObjectLens. In a small ObjectLens check "
+                       "(4 photos) it found rock but missed peace-sign and labelled paper as rock.",
+        "attribution": "Model and dataset: 'rockpaperscissors' by madhurrs-workspace on Roboflow Universe "
+                       "(CC BY 4.0).",
     },
 }
 
@@ -302,6 +322,26 @@ def annotate(img, dets):
         cv2.rectangle(out, (x1, ty), (x1 + tw + 6, ty + th + base + 4), color, -1)
         cv2.putText(out, label, (x1 + 3, ty + th + 2), cv2.FONT_HERSHEY_SIMPLEX,
                     font_scale, (255, 255, 255), thick, cv2.LINE_AA)
+    return out
+
+
+MAX_ANNOTATE_DETECTIONS = 1000
+
+
+def validate_detections(dets):
+    """Validate client-supplied detections (from an earlier /api/detect result) before drawing them."""
+    if not isinstance(dets, list) or len(dets) > MAX_ANNOTATE_DETECTIONS:
+        raise DetectionError(f"'detections' must be a list of at most {MAX_ANNOTATE_DETECTIONS} items.")
+    out = []
+    for d in dets:
+        try:
+            cls, c, box = d["class"], float(d["confidence"]), [float(v) for v in d["box"]]
+        except (TypeError, KeyError, ValueError):
+            raise DetectionError("Each detection needs 'class', 'confidence' and a 4-number 'box'.")
+        if not isinstance(cls, str) or not cls or len(cls) > 100 or len(box) != 4 \
+                or not 0 <= c <= 1 or not all(np.isfinite(box)):
+            raise DetectionError("Invalid detection values.")
+        out.append({"class": cls, "confidence": c, "box": box})
     return out
 
 
