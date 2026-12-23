@@ -47,6 +47,13 @@ ObjectLens trains no models. It integrates pretrained and externally trained one
 
 The gesture model (`madhurrs-workspace/rockpaperscissors-szdkh-ipbu8-1-yolo26s-t1`) was only checked on four still photos. It found the rock, labelled paper as rock and missed both peace signs. It has not been tested on a live webcam (see [Limitations](#limitations)). Accuracy figures published for its dataset are not ObjectLens measurements.
 
+## Custom gesture model (in progress)
+
+ObjectLens is adding its **own** gesture and face detector: YOLO26n fine-tuned on the CC BY 4.0 *rockpaperscissors* dataset. Work so far:
+- The dataset has been audited and re-split without leakage. The original splits put only paper in validation and only rock in test. See [docs/DATASET_REPORT.md](docs/DATASET_REPORT.md).
+- Training runs in a free Colab GPU notebook, [`notebooks/ObjectLens_Custom_YOLO_Training.ipynb`](notebooks/ObjectLens_Custom_YOLO_Training.ipynb). See [docs/TRAINING_REPORT.md](docs/TRAINING_REPORT.md) for how to run it.
+- **No trained model or results are published yet.** The app still uses the third-party hosted gesture model described above.
+
 ## Local installation
 
 Requirements: Windows, macOS or Linux, Python 3.12. A GPU is optional.
