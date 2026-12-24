@@ -21,7 +21,7 @@ const S = {
   stale: false,
   online: null,
   // camera
-  stream: null, live: false, loopId: 0, session: null, lastHostedAt: 0,
+  stream: null, live: false, loopId: 0, session: null, lastHostedAt: 0, previousFrame: null,
   // image
   file: null, fileUrl: null,
 };
@@ -229,6 +229,7 @@ function classesParam() {
 
 let rerunTimer = null;
 function settingsChanged() {
+  S.previousFrame = null;
   if (S.mode !== "image" || !S.result || S.result.live) return; // live camera picks settings up on the next frame
   if (isHosted()) { markStale(true); return; } // hosted calls cost credits: wait for the user
   clearTimeout(rerunTimer);
@@ -245,6 +246,7 @@ function setConf(v) {
 
 function invalidate() {
   S.gen++;
+  S.previousFrame = null;
   if (S.inflight) S.inflight.abort();
   S.inflight = null;
   S.result = null;
@@ -460,12 +462,50 @@ function captureFrame() {
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve({ blob: b, w: c.width, h: c.height }) : reject(new Error("capture failed"))), "image/jpeg", 0.85));
 }
 
+function boxOverlap(a, b) {
+  const width = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]));
+  const height = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  const intersection = width * height;
+  const area = (box) => (box[2] - box[0]) * (box[3] - box[1]);
+  return intersection > 0 ? intersection / (area(a) + area(b) - intersection) : 0;
+}
+
+function steadyFrame(data) {
+  const previous = S.previousFrame;
+  S.previousFrame = data;
+  const compatible = previous && previous.model === data.model && previous.width === data.width
+    && previous.height === data.height && previous.summary.conf_threshold === data.summary.conf_threshold
+    && JSON.stringify(previous.summary.class_filter) === JSON.stringify(data.summary.class_filter);
+  const unmatched = compatible ? [...previous.detections] : [];
+  const detections = [...data.detections].sort((a, b) => b.confidence - a.confidence).filter((current) => {
+    let match = -1;
+    let best = 0.3;
+    unmatched.forEach((candidate, index) => {
+      if (candidate.class !== current.class) return;
+      const overlap = boxOverlap(current.box, candidate.box);
+      if (overlap >= best) { match = index; best = overlap; }
+    });
+    if (match === -1) return false;
+    unmatched.splice(match, 1);
+    return true;
+  });
+  const counts = new Map();
+  for (const d of detections) counts.set(d.class, (counts.get(d.class) || 0) + 1);
+  const confidences = detections.map((d) => d.confidence);
+  const average = confidences.length ? confidences.reduce((a, b) => a + b, 0) / confidences.length : null;
+  const perClass = Object.fromEntries([...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])));
+  return { ...data, detections, summary: { ...data.summary, total: detections.length,
+    unique_classes: counts.size, per_class: perClass, confidences, average_confidence: average } };
+}
+
 async function detectFrame(live) {
   if (!S.stream) return false;
   const gen = S.gen;
+  const loopId = S.loopId;
   const model = S.model;
   let frame;
-  try { frame = await captureFrame(); } catch { return true; } // skip a frame the browser could not capture
+  try { frame = await captureFrame(); } catch { S.previousFrame = null; return true; }
+  if (gen !== S.gen || !S.stream || (live && loopId !== S.loopId)) return true;
   const fd = new FormData();
   fd.append("image", frame.blob, "frame.jpg");
   fd.append("model", model);
@@ -479,8 +519,9 @@ async function detectFrame(live) {
   const t0 = performance.now();
   try {
     const data = await (await api(live ? "/api/frame" : "/api/detect", { method: "POST", body: fd, signal: ctrl.signal })).json();
-    if (gen !== S.gen || !S.stream) return true; // stale: model changed or camera stopped meanwhile
-    S.result = { data, gen, rtt: performance.now() - t0, live, source: { blob: frame.blob, name: "camera-frame", w: frame.w, h: frame.h } };
+    if (gen !== S.gen || !S.stream || (live && loopId !== S.loopId)) return true;
+    const displayed = live && !isHosted(model) ? steadyFrame(data) : data;
+    S.result = { data: displayed, gen, rtt: performance.now() - t0, live, source: { blob: frame.blob, name: "camera-frame", w: frame.w, h: frame.h } };
     renderResult();
     drawOverlay();
     return true;
@@ -504,6 +545,7 @@ function startLive() {
   if (!S.stream || S.live) return;
   hideAlert();
   S.live = true;
+  S.previousFrame = null;
   S.session = newSession();
   const id = ++S.loopId;
   updateModeUi();

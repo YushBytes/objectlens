@@ -1,17 +1,19 @@
-/* ObjectLens browser demo: answers the app's /api/* requests with in-browser YOLO26n inference
-   (ONNX Runtime Web, WebAssembly). Same JSON shapes as the Flask backend, so app.js is unchanged.
-   Pipeline mirrors Ultralytics predict: rectangular letterbox (stride 32, pad 114), RGB / 255,
-   one-to-many head output [1, 84, N] (cx, cy, w, h + 80 class scores), class-aware NMS at IoU 0.5. */
+/* ObjectLens browser demo: serves the app's /api/* requests using ONNX Runtime Web. */
 (() => {
 "use strict";
 
 const CONFIG = { conf_default: 0.4, conf_min: 0.01, conf_max: 0.99, max_upload_mb: 10, max_side: 8000, default_model: "coco", annotated_formats: ["png", "jpg"] };
-const IMGSZ = 640, STRIDE = 32, IOU = 0.5, MAX_DET = 300;
+const STRIDE = 32, IOU = 0.5, MAX_DET = 300;
 const LOCAL_ONLY = "Available in the local ObjectLens app only (it needs the Python server).";
+const assets = {
+  coco: { stem: "yolo26n", size: 640 },
+  ...(window.OBJECTLENS_OPEN_MODEL ? { open: { stem: "yoloe-11s-seg-pf", size: 480, withNms: true } } : {}),
+  ...(window.OBJECTLENS_GESTURE_MODEL ? { "gestures-local": { stem: "objectlens-gestures", size: 416 } } : {}),
+};
 
-let meta = null;        // {names: [...]} from models/yolo26n.json
-let session = null;     // ort.InferenceSession
-let loading = null;
+const metadata = new Map();
+const sessions = new Map();
+const loaded = new Set();
 let queue = Promise.resolve(); // one inference at a time
 const meters = new Map(); // webcam session -> frame timestamps
 
@@ -21,22 +23,37 @@ function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-async function loadMeta() {
-  if (!meta) meta = await (await nativeFetch("models/yolo26n.json")).json();
-  return meta;
+function loadMeta(id) {
+  if (!metadata.has(id)) {
+    const request = nativeFetch(`models/${assets[id].stem}.json`).then((response) => {
+      if (!response.ok) throw new Error("Model metadata unavailable");
+      return response.json();
+    }).catch(() => {
+      metadata.delete(id);
+      throw new HttpError(503, "The browser model labels could not be loaded. Try again.");
+    });
+    metadata.set(id, request);
+  }
+  return metadata.get(id);
 }
 
-function loadModel() {
-  if (!loading) {
-    loading = (async () => {
+function loadModel(id) {
+  if (!sessions.has(id)) {
+    sessions.set(id, (async () => {
       ort.env.wasm.wasmPaths = new URL("vendor/", location.href).href;
       // GitHub Pages is not cross-origin isolated, so threads are unavailable there.
       ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-      await loadMeta();
-      session = await ort.InferenceSession.create("models/yolo26n.onnx", { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
-    })().catch((e) => { loading = null; throw new HttpError(503, "The browser model could not be loaded. Check your connection and reload the page."); });
+      const session = await ort.InferenceSession.create(`models/${assets[id].stem}.onnx`, {
+        executionProviders: ["wasm"], graphOptimizationLevel: "all",
+      });
+      loaded.add(id);
+      return session;
+    })().catch(() => {
+      sessions.delete(id);
+      throw new HttpError(503, "The browser model could not be loaded. Check your connection and try again.");
+    }));
   }
-  return loading;
+  return sessions.get(id);
 }
 
 function parseConf(v) {
@@ -57,11 +74,12 @@ async function decode(file) {
   return bmp;
 }
 
-function letterbox(bmp) {
+function letterbox(bmp, { size, withNms }) {
   const w = bmp.width, h = bmp.height;
-  const r = Math.min(IMGSZ / w, IMGSZ / h);
+  const r = Math.min(size / w, size / h);
   const nw = Math.round(w * r), nh = Math.round(h * r);
-  const W = Math.ceil(nw / STRIDE) * STRIDE, H = Math.ceil(nh / STRIDE) * STRIDE;
+  const W = withNms ? size : Math.ceil(nw / STRIDE) * STRIDE;
+  const H = withNms ? size : Math.ceil(nh / STRIDE) * STRIDE;
   const left = Math.round((W - nw) / 2 - 0.1), top = Math.round((H - nh) / 2 - 0.1);
   const c = new OffscreenCanvas(W, H);
   const ctx = c.getContext("2d", { willReadFrequently: true });
@@ -86,7 +104,7 @@ function iou(a, b) {
   return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter);
 }
 
-function decodeOutput(out, conf, lb, w, h) {
+function rawDetections(out, conf) {
   const [, rows, n] = out.dims; // [1, 4 + classes, anchors]
   const d = out.data, cand = [];
   for (let i = 0; i < n; i++) {
@@ -102,11 +120,28 @@ function decodeOutput(out, conf, lb, w, h) {
     if (kept.length >= MAX_DET) break;
     if (kept.every((k) => k.cls !== c.cls || iou(k.box, c.box) <= IOU)) kept.push(c);
   }
+  return kept;
+}
+
+function boxedDetections(out, conf) {
+  const [, count, columns] = out.dims; // x1, y1, x2, y2, score, class, optional mask coefficients
+  const detections = [];
+  for (let index = 0; index < count; index++) {
+    const start = index * columns;
+    const score = out.data[start + 4];
+    if (score >= conf) {
+      detections.push({ score, cls: out.data[start + 5], box: Array.from(out.data.subarray(start, start + 4)) });
+    }
+  }
+  return detections;
+}
+
+function scaleDetections(kept, names, lb, w, h) {
   const clamp = (v, hi) => Math.min(Math.max(v, 0), hi);
   return kept.map((k) => {
     const [x1, y1, x2, y2] = k.box;
     return {
-      class: meta.names[k.cls],
+      class: names[k.cls],
       confidence: Math.round(k.score * 1e4) / 1e4,
       box: [clamp((x1 - lb.left) / lb.r, w), clamp((y1 - lb.top) / lb.r, h), clamp((x2 - lb.left) / lb.r, w), clamp((y2 - lb.top) / lb.r, h)]
         .map((v) => Math.round(v * 10) / 10),
@@ -114,8 +149,8 @@ function decodeOutput(out, conf, lb, w, h) {
   });
 }
 
-function summarize(dets, conf, classes) {
-  const per = {};
+function summarize(dets, id, conf, classes) {
+  const per = Object.create(null);
   for (const d of dets) per[d.class] = (per[d.class] || 0) + 1;
   const confs = dets.map((d) => d.confidence);
   return {
@@ -123,48 +158,52 @@ function summarize(dets, conf, classes) {
     per_class: Object.fromEntries(Object.entries(per).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))),
     confidences: confs,
     average_confidence: confs.length ? Math.round((confs.reduce((a, b) => a + b, 0) / confs.length) * 1e4) / 1e4 : null,
-    model: "coco", conf_threshold: conf, class_filter: classes,
+    model: id, conf_threshold: conf, class_filter: classes,
   };
 }
 
-function parseClasses(raw) {
+function parseClasses(raw, id, names) {
   if (raw == null || raw === "") return null;
   let c;
   try { c = JSON.parse(raw); } catch { throw new HttpError(400, "'classes' must be a JSON list."); }
   if (!Array.isArray(c) || !c.every((x) => typeof x === "string")) throw new HttpError(400, "'classes' must be a list of class names.");
-  const unknown = c.filter((x) => !meta.names.includes(x));
-  if (unknown.length) throw new HttpError(400, `Class(es) not supported by model 'coco': ${unknown.slice(0, 5).join(", ")}.`);
+  const unknown = c.filter((x) => !names.includes(x));
+  if (unknown.length) throw new HttpError(400, `Class(es) not supported by model '${id}': ${unknown.slice(0, 5).join(", ")}.`);
   return [...new Set(c)];
 }
 
 function checkModel(model) {
-  if (model === "coco") return;
+  if (Object.hasOwn(assets, model)) return;
   if (model === "open" || model === "gestures") throw new HttpError(503, LOCAL_ONLY);
   throw new HttpError(400, `Unknown model '${model}'.`);
 }
 
 async function detect(form) {
   const t0 = performance.now();
-  checkModel(form.get("model") || "coco");
+  const id = form.get("model") || "coco";
+  checkModel(id);
   const conf = parseConf(form.get("conf"));
-  await loadModel();
-  const classes = parseClasses(form.get("classes"));
+  const { names } = await loadMeta(id);
+  const classes = parseClasses(form.get("classes"), id, names);
   const bmp = await decode(form.get("image"));
   const w = bmp.width, h = bmp.height;
   try {
-    const lb = letterbox(bmp);
+    const asset = assets[id];
+    const session = await loadModel(id);
+    const lb = letterbox(bmp, asset);
     const run = queue.then(async () => {
       const t = performance.now();
-      const out = await session.run({ [session.inputNames[0]]: lb.tensor });
+      const out = await session.run({ [session.inputNames[0]]: lb.tensor }, [session.outputNames[0]]);
       return { out: out[session.outputNames[0]], ms: performance.now() - t };
     });
     queue = run.catch(() => {});
     let res;
     try { res = await run; } catch { throw new HttpError(500, "Inference failed unexpectedly."); }
-    let dets = decodeOutput(res.out, conf, lb, w, h);
+    const kept = asset.withNms ? boxedDetections(res.out, conf) : rawDetections(res.out, conf);
+    let dets = scaleDetections(kept, names, lb, w, h);
     if (classes) dets = dets.filter((d) => classes.includes(d.class));
     return {
-      model: "coco", width: w, height: h, detections: dets, summary: summarize(dets, conf, classes),
+      model: id, width: w, height: h, detections: dets, summary: summarize(dets, id, conf, classes),
       timing: { inference_ms: Math.round(res.ms * 10) / 10, inference_includes_network: false, total_ms: Math.round((performance.now() - t0) * 10) / 10 },
     };
   } finally { bmp.close(); }
@@ -224,19 +263,27 @@ const MODELS = [
     attribution: "Ultralytics YOLO26 pretrained weights (AGPL-3.0), exported to ONNX; ONNX Runtime Web (MIT).",
     available: true, unavailable_reason: null },
   { id: "open", label: "Open vocabulary", kind: "yolo", name: "YOLOE-11s prompt-free", task: "Open-vocabulary object detection", execution: "local",
-    description: "", tradeoff: "4,585 classes; too large and slow for this browser demo.", limitations: "Local app only.",
-    attribution: "Ultralytics YOLOE (AGPL-3.0).", available: false, unavailable_reason: LOCAL_ONLY },
+    description: "4,585 built-in classes.", tradeoff: "Larger download and slower inference than YOLO26n.", limitations: "Fine-grained labels can overlap.",
+    attribution: "Ultralytics YOLOE (AGPL-3.0).", available: !!assets.open, unavailable_reason: assets.open ? null : LOCAL_ONLY },
   { id: "gestures", label: "Hand gestures", kind: "roboflow", name: "Rock-paper-scissors YOLO26s (Roboflow)", task: "Hand gesture detection", execution: "hosted",
     description: "", tradeoff: "Needs a private Roboflow API key, which must never be published in a static site.",
     limitations: "Local app only.", attribution: "'rockpaperscissors' by madhurrs-workspace on Roboflow Universe (CC BY 4.0).",
     available: false, unavailable_reason: "Local app only: it needs a private Roboflow API key kept on a server." },
 ];
+if (assets["gestures-local"]) MODELS.push({
+  id: "gestures-local", label: "Hand gestures (local)", kind: "yolo", name: "ObjectLens gesture detector",
+  task: "Hand gesture and face detection", execution: "local",
+  description: "ObjectLens YOLO26n fine-tuned for hand gestures and faces.",
+  tradeoff: "Runs in this browser tab.", limitations: "Four classes: face, paper, peace-sign, and rock.",
+  attribution: "Ultralytics YOLO26n and the CC BY 4.0 rockpaperscissors dataset.",
+  available: true, unavailable_reason: null,
+});
 
 async function route(path, opts) {
   const url = new URL(path, location.href);
   const p = url.pathname.replace(/^.*\/api\//, "/api/");
   const method = (opts?.method || "GET").toUpperCase();
-  if (method === "GET" && p === "/api/health") return json({ status: "ok", loaded_models: session ? ["coco"] : [], hosted_configured: false });
+  if (method === "GET" && p === "/api/health") return json({ status: "ok", loaded_models: [...loaded].sort(), hosted_configured: false });
   if (method === "GET" && p === "/api/config") return json(CONFIG);
   if (method === "GET" && p === "/api/models") return json({ models: MODELS });
   const m = /^\/api\/models\/([^/]+)\/classes$/.exec(p);
@@ -244,7 +291,7 @@ async function route(path, opts) {
     const id = decodeURIComponent(m[1]);
     if (id === "gestures") return json({ model: id, classes: ["face", "paper", "peace-sign", "rock"], count: 4 });
     checkModel(id);
-    const names = (await loadMeta()).names;
+    const names = (await loadMeta(id)).names;
     return json({ model: id, classes: names, count: names.length });
   }
   if (method === "POST" && (p === "/api/detect" || p === "/api/frame")) {
@@ -274,5 +321,5 @@ window.fetch = async (input, opts = {}) => {
   }
 };
 
-loadModel().catch(() => {}); // start downloading the model right away; errors surface on first use
+loadModel("coco").catch(() => {}); // prefetch only the default model
 })();

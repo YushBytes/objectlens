@@ -31,10 +31,19 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: weights/*.pt
-          key: weights-yolo26n-ultralytics-8.4
-      # Exports YOLO26n to ONNX and fetches a pinned onnxruntime-web. No secrets are used:
-      # the hosted gesture model is disabled in the static demo.
-      - run: python scripts/build_demo.py --repo-url "https://github.com/${{ github.repository }}"
+          key: weights-yolo26n-yoloe-ultralytics-8.4
+      - name: Download and verify the custom gesture model
+        run: |
+          mkdir -p weights
+          curl --fail --location --retry 3 \
+            --output weights/objectlens-gestures.onnx \
+            https://github.com/YushBytes/objectlens/releases/download/gesture-model-v1/objectlens-gestures.onnx
+          echo 'ea9aa93c2ada1428228fdc3edd0832d8d75091ce4231763f12855c1fe8e5e543  weights/objectlens-gestures.onnx' | sha256sum --check
+      - name: Build the browser demo
+        run: >-
+          python scripts/build_demo.py
+          --repo-url "https://github.com/${{ github.repository }}"
+          --gesture-onnx weights/objectlens-gestures.onnx
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

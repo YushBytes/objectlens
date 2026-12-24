@@ -28,7 +28,7 @@ def test_health(client):
 
 def test_models_and_config(client):
     models = {m["id"]: m for m in client.get("/api/models").get_json()["models"]}
-    assert set(models) == {"coco", "open", "gestures"}
+    assert {"coco", "open", "gestures"} <= models.keys()
     assert models["gestures"]["available"] is False
     cfg = client.get("/api/config").get_json()
     assert cfg["conf_min"] < cfg["conf_default"] < cfg["conf_max"]

@@ -87,9 +87,9 @@ def main():
         page.goto(args.demo)
         page.wait_for_function("document.getElementById('status-text').textContent === 'Runs in your browser'")
         check("demo loads in browser mode", page.locator(".demo-note").is_visible())
-        disabled = [page.locator(f'input[name="model"][value="{m}"]').is_disabled() for m in ("open", "gestures")]
-        check("YOLOE and gesture models disabled with reason", all(disabled) and page.locator(".model-reason").count() == 2,
-              page.locator(".model-reason").all_inner_texts())
+        check("open vocabulary is selectable and hosted gestures are disabled",
+              page.locator('input[name="model"][value="open"]').is_enabled()
+              and page.locator('input[name="model"][value="gestures"]').is_disabled())
         page.wait_for_function("/80 available/.test(document.getElementById('class-summary').textContent)")
 
         # Parity with the server (real inference on both sides)
@@ -132,6 +132,14 @@ def main():
         check("annotated download upright at original size", dl.value.suggested_filename == "objectlens_street_exif6_coco.png" and (w, h) == (1280, 934),
               f"{dl.value.suggested_filename} {w}x{h}")
         page.check('input[name="classmode"][value="all"]')
+
+        page.check('input[name="model"][value="open"]')
+        page.wait_for_function("/4,585 available/.test(document.getElementById('class-summary').textContent)")
+        run_detect(page, STREET)
+        opened = ui_result(page)
+        check("open vocabulary runs in the browser", opened["total"] > 0 and len(opened["confs"]) == opened["total"],
+              opened["per_class"])
+        page.check('input[name="model"][value="coco"]')
 
         # Corrupted file
         bad = out / "broken.jpg"

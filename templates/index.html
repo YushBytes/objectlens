@@ -40,7 +40,7 @@
   </div>
 </header>
 {% if demo %}
-<p class="demo-note">Browser demo: YOLO26n runs entirely in this tab and nothing is uploaded. The open-vocabulary and gesture models need the <a href="{{ repo_url }}#local-installation">local app</a>.</p>
+<p class="demo-note">Browser demo: detection runs in this tab. Use the <a href="{{ repo_url }}#getting-started">local app</a> to access hosted Roboflow detection.</p>
 {% endif %}
 
 <main class="workspace">
@@ -197,7 +197,11 @@
 <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
 <div class="sr-only" id="sr" aria-live="polite"></div>
 {% if demo %}
-<script>window.OBJECTLENS_DEMO = true;</script>
+<script>
+  window.OBJECTLENS_DEMO = true;
+  window.OBJECTLENS_OPEN_MODEL = {{ open_model | default(false) | tojson }};
+  window.OBJECTLENS_GESTURE_MODEL = {{ gesture_model | default(false) | tojson }};
+</script>
 <script src="vendor/ort.wasm.min.js"></script>
 <script src="browser-api.js"></script>
 {% endif %}

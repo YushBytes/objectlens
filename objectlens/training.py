@@ -41,6 +41,7 @@ TRAIN_CONFIG = {
     "fliplr": 0.5, "flipud": 0.0,
     "mosaic": 1.0, "close_mosaic": 10, "mixup": 0.0, "copy_paste": 0.0,
 }
+GESTURE_IOU = 0.5
 
 
 def device_info():
@@ -70,11 +71,12 @@ def train(data, project, name=RUN_NAME, resume=True, **overrides):
     project = Path(project).resolve()  # relative paths would be nested under Ultralytics' global runs_dir
     last = project / name / "weights" / "last.pt"
     t0 = time.time()
-    if resume and last.exists() and _finished(last):
+    resuming = resume and last.exists()
+    if resuming and _finished(last):
         # Ultralytics would otherwise start an unrelated default training when "resuming" a finished run.
         print(f"Training in {last.parent.parent} already finished; nothing to resume.")
         return None, last.parent.parent
-    if resume and last.exists():
+    if resuming:
         print(f"Resuming from {last}")
         model = YOLO(str(last))
         results = model.train(resume=True)
@@ -87,7 +89,7 @@ def train(data, project, name=RUN_NAME, resume=True, **overrides):
         results = model.train(data=str(Path(data).resolve()), project=str(project), name=name, exist_ok=True, **cfg)
     run = Path(model.trainer.save_dir)
     meta = {"wall_time_s": round(time.time() - t0, 1), "device": device_info(), "base_model": BASE_MODEL,
-            "resumed": bool(resume and last.exists())}
+            "resumed": resuming}
     prev = run / "training_meta.json"
     if prev.exists() and meta["resumed"]:
         old = json.loads(prev.read_text())
@@ -147,7 +149,8 @@ def evaluate(weights, data, out, conf_op=None):
     names = [model.names[i] for i in sorted(model.names)]
     res = {}
     for split in ("val", "test"):
-        r = model.val(data=str(Path(data).resolve()), split=split, imgsz=imgsz, batch=16, conf=0.001, iou=0.7,
+        r = model.val(data=str(Path(data).resolve()), split=split, imgsz=imgsz, batch=16, conf=0.001,
+                      end2end=False, iou=GESTURE_IOU,
                       plots=True, project=str(out.resolve()), name=split, exist_ok=True, verbose=False)
         b = r.box
         f1 = np.asarray(b.f1_curve).mean(0) if len(np.asarray(b.f1_curve)) else np.array([0])
@@ -178,7 +181,7 @@ def evaluate(weights, data, out, conf_op=None):
         h, w = img.shape[:2]
         gt = _yolo_boxes(root / "test" / "labels" / (ip.stem + ".txt"), w, h)
         t = time.perf_counter()
-        p = model.predict(img, imgsz=imgsz, conf=op, verbose=False)[0]
+        p = model.predict(img, imgsz=imgsz, conf=op, end2end=False, iou=GESTURE_IOU, verbose=False)[0]
         latencies.append((time.perf_counter() - t) * 1000)
         pred = [(int(c), float(s), *bx) for bx, s, c in zip(p.boxes.xyxy.tolist(), p.boxes.conf.tolist(), p.boxes.cls.tolist())]
         m = match(gt, pred)
@@ -258,6 +261,8 @@ def package(run, eval_dir, reports, out_zip, data=None):
     metrics = json.loads((eval_dir / "metrics.json").read_text())
     meta = json.loads((run / "training_meta.json").read_text()) if (run / "training_meta.json").exists() else {}
     args = yaml.safe_load((run / "args.yaml").read_text())
+    if "resume" in args:
+        meta["resumed"] = bool(args["resume"])
     epochs_run = sum(1 for line in (run / "results.csv").read_text().splitlines()[1:] if line.strip())
     t = metrics["test"]
     card = MODEL_CARD.format(classes=", ".join(metrics["classes"]), imgsz=metrics["imgsz"], epochs=epochs_run,

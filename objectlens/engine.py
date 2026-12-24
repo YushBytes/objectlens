@@ -13,6 +13,8 @@ import cv2
 import numpy as np
 import requests
 
+from objectlens.training import GESTURE_IOU, TRAIN_CONFIG
+
 log = logging.getLogger("objectlens")
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,6 +60,24 @@ MODELS = {
                        "(CC BY 4.0).",
     },
 }
+
+CUSTOM_GESTURE_CLASSES = ("face", "paper", "peace-sign", "rock")
+CUSTOM_GESTURE_WEIGHTS = os.getenv("OBJECTLENS_GESTURE_WEIGHTS", "objectlens-gestures.pt")
+
+# Keep the existing hosted model ID and only add the local model when installed.
+if (WEIGHTS_DIR / CUSTOM_GESTURE_WEIGHTS).is_file() or os.getenv("OBJECTLENS_GESTURE_WEIGHTS"):
+    MODELS["gestures-local"] = {
+        "label": "Hand gestures (local)",
+        "kind": "yolo",
+        "weights": CUSTOM_GESTURE_WEIGHTS,
+        "description": "ObjectLens YOLO26n fine-tuned for hand gestures and faces.",
+        "name": "ObjectLens gesture detector",
+        "task": "Hand gesture and face detection",
+        "execution": "local",
+        "tradeoff": "Processes images and camera frames on this computer.",
+        "limitations": "Four classes: face, paper, peace-sign, and rock.",
+        "attribution": "Fine-tuned from Ultralytics YOLO26n on the CC BY 4.0 rockpaperscissors dataset.",
+    }
 
 CONF_MIN, CONF_MAX, CONF_DEFAULT = 0.01, 0.99, 0.40
 MAX_SIDE = 8000  # reject absurd dimensions (decompression bombs)
@@ -127,7 +147,13 @@ def _load_yolo(key):
         from ultralytics import YOLO
         WEIGHTS_DIR.mkdir(exist_ok=True)
         # Official weight names are auto-downloaded by ultralytics into weights/ on first use.
+        if key == "gestures-local" and not local.is_file():
+            raise FileNotFoundError(local)
         model = YOLO(str(local))
+        if key == "gestures-local" and tuple(model.names[i] for i in sorted(model.names)) != CUSTOM_GESTURE_CLASSES:
+            raise DetectionError("Local gesture weights have an unexpected class mapping.", 503)
+    except DetectionError:
+        raise
     except FileNotFoundError:
         raise DetectionError(f"Model weights '{weights}' not found and could not be downloaded.", 503) from None
     except Exception:
@@ -142,7 +168,10 @@ def _detect_yolo(key, img, conf):
         model = _load_yolo(key)
         t0 = time.perf_counter()
         try:
-            result = _worker.submit(model.predict, img, conf=conf, verbose=False).result()[0]
+            options = {}
+            if key == "gestures-local":
+                options = {"imgsz": TRAIN_CONFIG["imgsz"], "end2end": False, "iou": GESTURE_IOU}
+            result = _worker.submit(model.predict, img, conf=conf, verbose=False, **options).result()[0]
         except Exception:
             log.exception("Inference failed for %s", key)
             raise DetectionError("Inference failed unexpectedly.", 500) from None

@@ -108,6 +108,9 @@ def models():
         if info["kind"] == "roboflow" and not os.getenv("ROBOFLOW_API_KEY", "").strip():
             item["available"] = False
             item["unavailable_reason"] = "Add ROBOFLOW_API_KEY to the .env file and restart the server."
+        if key == "gestures-local" and not (engine.WEIGHTS_DIR / info["weights"]).is_file():
+            item["available"] = False
+            item["unavailable_reason"] = "Install the local gesture checkpoint and restart the server."
         out.append(item)
     return jsonify(models=out)
 
