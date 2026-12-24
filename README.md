@@ -2,9 +2,11 @@
 
 > See what a webcam or uploaded photo contains, with real-time bounding boxes, confidence scores, and object counts in your browser.
 
+**Live demo** · [yushbytes.github.io/objectlens](https://yushbytes.github.io/objectlens/)
+
 ![ObjectLens browser demo analyzing a street photo, showing detections, and filtering to people](docs/demo.gif)
 
-**[Try the live demo](https://yushbytes.github.io/objectlens/)** · Detect common objects, search a wider vocabulary, or select **Hand gestures (local)**. All three modes process photos and camera frames in your browser. The default model and browser runtime download about 25 MB on the first visit.
+The demo runs common-object, open-vocabulary, and hand-gesture detection in your browser. The default model and browser runtime download about 25 MB on the first visit.
 
 ## Features
 
