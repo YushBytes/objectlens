@@ -216,8 +216,13 @@ def test_notebook_structure_and_secrets():
     nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
     md = "\n".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "markdown")
     code_cells = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
-    for n in range(1, 22):
-        assert f"{n}. " in md, f"section {n} missing"
+    assert re.findall(r"^## \d+\. (.+)$", md, re.M) == [
+        "Choose a run mode",
+        "Audit the dataset and split it by group",
+        "Fine-tune YOLO26n and choose a checkpoint",
+        "Evaluate on the held-out test set",
+        "Export the model and verify the package",
+    ]
     assert "AYUSH RAHUL BIDWAI" in md
     for src in code_cells:
         ast.parse(src)  # every cell is plain, valid Python (no shell magics)
@@ -225,8 +230,9 @@ def test_notebook_structure_and_secrets():
     joined = "\n".join(code_cells)
     assert 'userdata.get("ROBOFLOW_API_KEY")' in joined and "print(api_key" not in joined
     assert not re.search(r"""(api_key|ROBOFLOW_API_KEY)\s*=\s*["'][A-Za-z0-9]{8,}""", joined), "hard-coded key"
-    for needed in ("training.train(", "training.evaluate(", "training.export_onnx(", "training.package(",
-                   "training.verify_package(", "dataset.prepare(", "dataset.audit("):
+    for needed in ('os.getenv("OBJECTLENS_NOTEBOOK_MODE", "review")', "training.train(", "training.evaluate(",
+                   "training.package(", "training.verify_package(", "dataset.prepare(",
+                   "dataset.verify_against_manifest("):
         assert needed in joined, needed
 
 

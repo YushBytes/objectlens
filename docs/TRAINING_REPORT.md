@@ -30,23 +30,15 @@
 
 The dataset contains no pre-applied augmentation, so augmentation is applied only once, on the fly, to training images.
 
-## 3. How to run it (owner steps)
+## 3. Review or reproduce the run
 
-1. Open the notebook in Colab: https://colab.research.google.com/github/YushBytes/objectlens/blob/main/notebooks/ObjectLens_Custom_YOLO_Training.ipynb
-2. **Runtime → Change runtime type → T4 GPU → Save.** Free GPUs are not guaranteed. If none is available, try again later; the notebook stops rather than training for hours on CPU.
-3. *Optional* **Secrets:** click the 🔑 icon in the left sidebar → **Add new secret** → name `ROBOFLOW_API_KEY`, value = your key → switch on **Notebook access**. Without a key, the notebook downloads ObjectLens' unmodified CC BY 4.0 mirror from GitHub Releases. It checks the mirror's SHA-256, then checks every image against the manifest, so the data is identical.
-4. **Runtime → Run all.** Allow Google Drive access when asked. Checkpoints go to `MyDrive/objectlens_training/`.
-5. When it finishes, the browser downloads **`objectlens_custom_model_artifacts.zip`**. Verify it with the command below before installing its checkpoints.
+Open the [training notebook](../notebooks/ObjectLens_Custom_YOLO_Training.ipynb) and leave the mode at `review` to present the completed experiment. Running it locally reads the original archive at `runs/objectlens/objectlens_custom_model_artifacts.zip` and shows the saved history, test metrics, and plots. Set `OBJECTLENS_ARCHIVE` if the ZIP lives elsewhere. The notebook also records the published results in Markdown for readers who open it on GitHub.
 
-**If Colab disconnects:** reconnect, choose the GPU runtime again and **Run all**. The notebook finds `last.pt` in Drive and resumes from that epoch. Running it again after training has finished does not retrain; it moves on to evaluation.
+To reproduce the experiment, select `train` in the first code cell. In a local checkout, use the project virtual environment with the development requirements installed. In [Colab](https://colab.research.google.com/github/YushBytes/objectlens/blob/main/notebooks/ObjectLens_Custom_YOLO_Training.ipynb), select a T4 GPU runtime and allow Drive access. Colab resumes from checkpoints in `MyDrive/objectlens_training/`. The local notebook writes a separate run to `runs/notebook_train/`.
 
-**Estimated time on a free T4:** about **20–35 minutes** in total:
-- about 2 min for setup and download;
-- about 1 min for the audit and split;
-- about 10–25 min for training (50 epochs or fewer with early stopping, 836 images at 416 px);
-- a few minutes for evaluation, export and packaging.
+The notebook can use a local dataset or download the checksum-verified CC BY 4.0 mirror. Set `OBJECTLENS_DATASET_DIR` for a local YOLO export, or use `ROBOFLOW_API_KEY` in Colab Secrets for Roboflow acquisition. It verifies the images against the committed manifest before preparing the split.
 
-This is an estimate, assuming a T4 and Colab's 2 vCPUs (mosaic augmentation is CPU-bound). For comparison, local CPU training here took about 40 s for one epoch on 10% of the data, so a full run on the laptop's CPU would take hours. That's why it is not done locally.
+Choose `smoke` to test the workflow with one epoch and 10% of the training images. The finished release used all 836 training images and took about 3 hours and 50 minutes on the local CPU.
 
 ## 4. What the artifact ZIP contains
 
@@ -73,11 +65,12 @@ It contains no credentials. The notebook reads the key from Colab Secrets and ne
 
 The hosted Roboflow model remains a separate selection. The full run's local ZIP is at `runs/objectlens/objectlens_custom_model_artifacts.zip`.
 
-## 5. Verification done in Stage A
+## 5. Notebook checks
 
 | Check | Result |
 |---|---|
-| Notebook executed top to bottom in a fresh kernel (local, smoke mode: 1 epoch, 10% of train, CPU) | 19/19 code cells ran, 0 errors |
+| Review mode loaded the original full-run archive | Matched the 50 epoch records, the best validation epoch, and the held-out results |
+| Fresh local smoke run with one epoch and 10% of the training images | Rebuilt the split, trained, evaluated, exported ONNX, and verified the package |
 | Resume after an interrupted run (killed after epoch 1 of 3, then resumed) | continued and finished epochs 2–3 |
 | Re-running a finished run | detected and skipped (without this guard, Ultralytics would silently start an unrelated default training) |
 | Packaging and checksum verification | 65 files, checksums OK, 0 credential occurrences |

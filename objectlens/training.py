@@ -1,12 +1,13 @@
-"""Fine-tuning, evaluation, export and packaging for the ObjectLens custom gesture model.
+"""Train, evaluate, and package the ObjectLens gesture detector.
 
-    python -m objectlens.training train    --data datasets/objectlens_gestures/data.yaml --project runs/objectlens
-    python -m objectlens.training evaluate --weights runs/objectlens/gestures/weights/best.pt \
-                                           --data datasets/objectlens_gestures/data.yaml --out runs/objectlens/eval
-    python -m objectlens.training package  --run runs/objectlens/gestures --eval runs/objectlens/eval \
-                                           --reports reports/dataset --out objectlens_custom_model_artifacts.zip
+The dataset module prepares the grouped split before this module runs. Training
+uses train and validation images and saves the selected checkpoint as best.pt.
+Evaluation reads that checkpoint and applies a confidence threshold selected on
+validation to the image-level test analysis. Packaging exports the same
+checkpoint to ONNX and bundles it with the run logs and evaluation results.
 
-Used by notebooks/ObjectLens_Custom_YOLO_Training.ipynb. Imports nothing from the Flask app.
+The notebook walks through these stages. Run python -m objectlens.training --help
+for the equivalent command-line entry points.
 """
 import argparse
 import hashlib
