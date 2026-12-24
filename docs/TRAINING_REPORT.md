@@ -1,6 +1,6 @@
 # Training Report: ObjectLens Custom YOLO (gesture and face)
 
-> **Status: Stage A, prepared and not yet trained.** The dataset is audited and re-split, and the training, evaluation and packaging code is tested. The notebook has been executed end to end in a local 1-epoch CPU *smoke test*. That run only checks the pipeline: its metrics are meaningless and are not reported here. The real results will be added after the notebook has been run on a GPU (Stage B).
+> **Status:** The full 50-epoch CPU run and held-out evaluation finished on 24 December 2026. The selected checkpoint is from epoch 42. Public checkpoints and aggregate metrics are available in the [GitHub release](https://github.com/YushBytes/objectlens/releases/tag/gesture-model-v1). The local artifact ZIP also contains training logs and evaluation plots.
 
 ## 1. Method
 
@@ -36,7 +36,7 @@ The dataset contains no pre-applied augmentation, so augmentation is applied onl
 2. **Runtime → Change runtime type → T4 GPU → Save.** Free GPUs are not guaranteed. If none is available, try again later; the notebook stops rather than training for hours on CPU.
 3. *Optional* **Secrets:** click the 🔑 icon in the left sidebar → **Add new secret** → name `ROBOFLOW_API_KEY`, value = your key → switch on **Notebook access**. Without a key, the notebook downloads ObjectLens' unmodified CC BY 4.0 mirror from GitHub Releases. It checks the mirror's SHA-256, then checks every image against the manifest, so the data is identical.
 4. **Runtime → Run all.** Allow Google Drive access when asked. Checkpoints go to `MyDrive/objectlens_training/`.
-5. When it finishes, the browser downloads **`objectlens_custom_model_artifacts.zip`**. Copy it into the ObjectLens project folder and tell Claude Code it is there.
+5. When it finishes, the browser downloads **`objectlens_custom_model_artifacts.zip`**. Verify it with the command below before installing its checkpoints.
 
 **If Colab disconnects:** reconnect, choose the GPU runtime again and **Run all**. The notebook finds `last.pt` in Drive and resumes from that epoch. Running it again after training has finished does not retrain; it moves on to evaluation.
 
@@ -65,6 +65,14 @@ This is an estimate, assuming a T4 and Colab's 2 vCPUs (mosaic augmentation is C
 
 It contains no credentials. The notebook reads the key from Colab Secrets and never prints or saves it.
 
+### Install the finished checkpoints
+
+1. Run `python -m objectlens.training verify objectlens_custom_model_artifacts.zip` from the project root.
+2. Extract the package and copy its `weights/best.pt` to `weights/objectlens-gestures.pt`. Restart Flask and select **Hand gestures (local)**.
+3. For a static build, run `python scripts/build_demo.py --gesture-onnx <extracted-directory>/weights/best.onnx`. This enables the same mode in `build/demo` and keeps frames and images in the browser.
+
+The hosted Roboflow model remains a separate selection. The full run's local ZIP is at `runs/objectlens/objectlens_custom_model_artifacts.zip`.
+
 ## 5. Verification done in Stage A
 
 | Check | Result |
@@ -77,6 +85,20 @@ It contains no credentials. The notebook reads the key from Colab Secrets and ne
 
 ## 6. Results
 
-*Pending Stage B: genuine GPU training artifacts.*
+The run used all 836 training images at 416 px, with seed 42. It took about 3 hours and 50 minutes on an AMD Ryzen 5 5600H CPU. Checkpoint selection used the 184-image validation split. The table below uses the separate 183-image test split.
 
-On 23 December 2026 the notebook was opened in Colab with a T4 runtime selected. Colab's free tier refused a GPU because of usage limits, and no paid compute was used. Training on a CPU runtime was not attempted, because the notebook deliberately stops there. **No trained weights, metrics or evaluation graphs exist yet**, and nothing from the smoke test is reported as a result.
+| Class | Test instances | Precision | Recall | AP@0.50 | AP@0.50–0.95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| face | 19 | 88.81% | 94.74% | 98.50% | 59.66% |
+| paper | 62 | 97.77% | 100.00% | 100.00% | 81.74% |
+| peace-sign | 47 | 95.93% | 68.09% | 88.32% | 48.41% |
+| rock | 90 | 87.10% | 82.55% | 83.80% | 40.12% |
+| **Macro average** | **218** | **92.40%** | **86.34%** | **92.66%** | **57.48%** |
+
+The harmonic mean of the reported precision and recall is 89.27%. At the separate, validation-selected confidence threshold of 0.367 and a box IoU threshold of 0.50, 156 of 183 images had every detection correct. The image-level audit counted 190 true positives, 21 unmatched predictions, 26 missed objects, and 2 wrong-class matches.
+
+Peace-sign had the lowest recall. Rock had the lowest AP across the full range of IoU thresholds. Face has only 19 test instances, and the dataset has inconsistently labelled faces. The test results describe this dataset and camera conditions.
+
+## 7. App and browser verification
+
+The installed Flask checkpoint and the ONNX checkpoint in the local browser build matched the checksums in the artifact ZIP. On three held-out photos, one matching detection for each of the four classes had identical displayed box coordinates and confidence scores in both runtimes. Both interfaces also passed image upload, annotated PNG download, and simulated webcam detection with **Hand gestures (local)** selected. The Python suite passed all 90 tests with the model installed.

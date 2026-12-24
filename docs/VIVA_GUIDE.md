@@ -13,7 +13,7 @@ You can choose between three models:
 
 The models are pretrained or trained by others. **I built the application around them; I did not train them.**
 
-I have also **prepared my own gesture model**. I audited the dataset, re-split it so that near-duplicate photos can't leak between train and test, and wrote a tested Colab notebook that fine-tunes YOLO26n and evaluates it. The full GPU training run is still pending, so I have **no trained model or accuracy numbers** to show yet.
+I audited the gesture dataset and grouped related photos before splitting it. I fine-tuned YOLO26n for 50 epochs on a CPU and selected the epoch 42 checkpoint using validation scores. It reached 92.66% mAP@0.50 and 57.48% mAP@0.50–0.95 on 183 held-out images. Both the local app and the browser build can run this model.
 
 ## 2. Key ideas, simply
 
@@ -89,7 +89,7 @@ I have also **prepared my own gesture model**. I audited the dataset, re-split i
 6. **What is IoU?** The overlap area divided by the combined area of two boxes.
 7. **What is NMS and why is it needed?** It removes duplicate overlapping boxes of the same class, keeping the highest-scoring one. Without it, one object would get several boxes.
 8. **What IoU threshold does NMS use here?** 0.5, which is what Ultralytics 8.4 uses for this model; I matched it in the browser demo.
-9. **Did you train the models?** Not the ones in the app. YOLO26n and YOLOE are Ultralytics pretrained models, and the gesture model was trained by a Roboflow user (CC BY 4.0). My own fine-tuned gesture model is prepared, but its GPU training run is still pending.
+9. **Which models did you train?** I fine-tuned the model labelled **Hand gestures (local)** using the audited dataset split. The Common objects and Open vocabulary models use Ultralytics pretrained weights. The hosted gesture model came from the Roboflow project.
 10. **What is open-vocabulary detection?** Detecting categories beyond a fixed training list. YOLOE aligns image features with text, and its prompt-free version has 4,585 classes.
 11. **Why is YOLOE slower?** It is a bigger model and scores thousands of classes per box.
 12. **How does the webcam loop avoid lag?** One request in flight at a time; the next frame is captured only after the answer arrives.
@@ -103,11 +103,11 @@ I have also **prepared my own gesture model**. I audited the dataset, re-split i
 20. **What performance did you get?** On a Ryzen 5 5600H CPU, YOLO26n ran at ~42 ms per frame and ~20 FPS through the API, and 14.4 FPS in the live UI. YOLOE ran at ~4 FPS, the browser demo at ~4 FPS, and the hosted model at 1.4–1.8 s per request.
 21. **What optimisation did you make?** I ran all PyTorch predictions on one long-lived thread, which cut median inference from 56–72 ms to 42 ms.
 22. **What are the main limitations?** The custom model is not trained yet, and there is no mAP evaluation of the integrated models. The hosted gesture model is weak and unverified live, the browser camera test used a simulated camera, and the demo is limited to YOLO26n.
-23. **Future work?** Run the prepared notebook on a GPU, evaluate the model on the held-out test set and integrate it. Also: measure mAP on a labelled set, and add WebGPU and object tracking.
+23. **Future work?** Verify the gesture detector on a separate collection of webcam recordings, measure the pretrained models on a labelled benchmark, and add WebGPU and object tracking.
 24. **What was wrong with the original dataset splits?** Validation had only *paper* and test had only *rock*, and near-duplicate photos appeared in more than one split. Test scores would have been meaningless and inflated.
 25. **How did you fix it?** I grouped images that come from the same source photo, are near-duplicates (dHash), or were taken in the same phone session. Then I assigned whole groups to train, val and test with a fixed seed. No group crosses splits, and every class is in val and test.
 26. **Why fine-tune instead of training from scratch?** With about 840 training images, a COCO-pretrained backbone already knows edges, textures and shapes. Fine-tuning needs far less data and time.
-27. **Why isn't the custom model finished?** Training needs a GPU. On 23 December 2026, Colab's free tier refused one because of usage limits, and I did not substitute a smoke-test model or fake numbers. The notebook is reproducible and resumes from checkpoints.
+27. **How long did the custom model take?** The 50-epoch run took about 3 hours and 50 minutes on an AMD Ryzen 5 5600H CPU. The release package includes the training configuration, epoch history, test metrics, and two model formats.
 28. **How will you evaluate it?** Validation picks the confidence threshold, and the test set is used once: precision, recall, F1, mAP50, mAP50-95, per-class results and a confusion matrix.
 
 ## 5. Demonstration (2–3 minutes)

@@ -16,11 +16,11 @@ ObjectLens is a web application that detects objects in live webcam video and in
 
 A Flask backend runs local inference and calls Roboflow. A framework-free browser frontend draws bounding boxes, labels and confidence scores and reports detection summaries and measured latency and FPS. It also supports class filtering, a confidence threshold and annotated image downloads.
 
-A static version of the frontend runs YOLO26n entirely in the browser with ONNX Runtime Web and is published on GitHub Pages.
+A static version of the frontend runs YOLO26n, YOLOE, and the custom gesture detector entirely in the browser with ONNX Runtime Web. [GitHub Pages demo](https://yushbytes.github.io/objectlens/)
 
 On a CPU-only laptop (AMD Ryzen 5 5600H), YOLO26n processed about 20 frames per second through the server API and 14.4 FPS in the live browser interface. The browser-only demo reached about 4 FPS.
 
-The application uses pretrained and externally trained detectors and makes no claim about their accuracy. A custom gesture detector has been **prepared but not yet trained**. The dataset has been audited and re-split without leakage, and a reproducible, tested Colab training notebook is included (section 7.8). The full GPU training run has not been done, so no trained weights or training metrics are reported.
+The application includes pretrained and externally trained detectors and a custom YOLO26n gesture detector. The custom detector reached 92.66% mAP@0.50 and 57.48% mAP@0.50–0.95 on 183 held-out images from the audited, group-aware split in section 7.8.
 
 ## 1. Problem statement
 
@@ -231,16 +231,16 @@ The export and decoding were first checked in Python:
 
 In the browser, on the CC0 street photo, the demo found the same 4 objects as the server. Confidences agreed within 0.01 (0.42/0.53/0.54/0.87 against 0.43/0.53/0.55/0.87). The small difference comes from the browser's image resizing.
 
-### 7.8 Custom gesture model pipeline (prepared, not yet trained)
+### 7.8 Custom gesture model training and evaluation
 
-Because the hosted gesture model was weak (section 8.2), a custom detector was prepared: COCO-pretrained YOLO26n fine-tuned on the same CC BY 4.0 *rockpaperscissors* dataset.
+The small hosted-model check in section 8.2 motivated a custom detector. ObjectLens fine-tuned a COCO-pretrained YOLO26n checkpoint on the same CC BY 4.0 *rockpaperscissors* dataset.
 
 1. **Acquisition.** The data comes either from Roboflow's export API with the owner's key, or from an unmodified mirror on GitHub Releases whose SHA-256 is checked. Every image is then checked against the committed manifest (`reports/dataset/manifest.csv`).
 2. **Audit.** The audit covered all 1,203 images: 0 missing labels, 0 corrupted images, 0 invalid annotations. It found 124 near-duplicate pairs and inconsistent face labels. The original splits are unusable: validation contains only *paper* and test only *rock*.
 3. **Leakage-aware split.** Images are grouped by source photo, near-duplicate hash and phone photo session (448 groups). Whole groups are then assigned deterministically (seed 42) to train/val/test (836/184/183 images). No group crosses splits, and every class is present in val and test.
 4. **Training and evaluation.** `notebooks/ObjectLens_Custom_YOLO_Training.ipynb` trains at 416 px for up to 50 epochs (patience 12) with gesture-safe augmentation, resuming from Drive checkpoints. It picks the confidence operating point on validation and evaluates once on the held-out test set. Finally it exports ONNX and packages a checksummed artifact ZIP.
 
-The pipeline code is in `objectlens/dataset.py` and `objectlens/training.py` and is covered by unit tests. The notebook ran end to end in a 1-epoch CPU smoke test. That run only checks the pipeline, so its numbers are not results. The real GPU run is still pending: on 23 December 2026, Colab's free tier refused a GPU because of usage limits. Details are in `docs/DATASET_REPORT.md` and `docs/TRAINING_REPORT.md`.
+The training CLI in `objectlens/training.py` completed all 50 epochs on an AMD Ryzen 5 5600H CPU. Epoch 42 had the best validation mAP@0.50–0.95 and supplied the checkpoint for the held-out evaluation. The custom detector supports PyTorch inference in Flask and ONNX inference in the browser build. [Dataset report](DATASET_REPORT.md) · [Training report](TRAINING_REPORT.md)
 
 ### 7.9 Technology stack
 
@@ -332,20 +332,19 @@ The physical webcam was verified outside the browser through OpenCV, at 640×480
 
 ## 10. Limitations
 
-1. **The custom model is not trained yet.** The models in the app are pretrained or trained by third parties. The custom training pipeline is complete and tested, but the GPU training run and its evaluation have not been done.
-2. The gesture model was correct on only 1 of 4 still photos, and its live-webcam behaviour has not been verified.
+1. The custom checkpoint was evaluated on 183 images from one gesture dataset. Peace-sign had the lowest test recall at 68.09%, and rock had the lowest AP across IoU thresholds from 0.50 to 0.95 at 40.12%.
+2. The hosted Roboflow gesture model was correct on only 1 of 4 still photos, and its live-webcam behaviour has not been verified.
 3. The live browser session was tested with a simulated camera. The physical camera was busy during the final test.
-4. The integrated models have no accuracy (mAP) evaluation, because they were not evaluated on a labelled test set. Confidence values are model scores, not accuracy.
+4. The pretrained models have no dataset-wide mAP evaluation in this project.
 5. YOLOE is too slow for smooth live video on this CPU, and its fine-grained labels can overlap.
-6. The browser demo offers only YOLO26n and is single-threaded, because GitHub Pages cannot enable cross-origin isolation.
+6. The updated browser build supports YOLO26n and YOLOE, with optional custom gesture weights. YOLOE has a larger download and runs in WebAssembly, which is single-threaded on the current GitHub Pages site.
 7. The Flask development server is intended for one local user.
 
 ## 11. Future scope
 
-- Run the prepared notebook on a GPU, publish the trained gesture detector with its held-out test metrics (mAP, confusion matrix), and integrate it into the app and the browser demo.
 - Measure mAP of the integrated models on a labelled COCO validation subset.
 - Use WebGPU in the browser demo for faster inference.
-- Add object tracking for stable IDs and counts across video frames.
+- Add persistent object IDs. The webcam already confirms local detections across adjacent frames to suppress one-frame guesses.
 - Package the local app with a production WSGI server for multi-user use.
 
 ## 12. Conclusion
@@ -357,7 +356,7 @@ ObjectLens shows a complete, honest object-detection application:
 - measured, clearly labelled performance figures;
 - careful handling of errors, privacy and credentials.
 
-The browser demo reproduces the local YOLO26n results almost exactly with independently implemented preprocessing and NMS, and it is deployed for free on GitHub Pages. A leakage-aware dataset split and a reproducible training notebook for a custom gesture model are ready. The main open issues are disclosed: the custom model still has to be trained on a GPU, the hosted gesture model is weak, and the live gesture and physical-camera browser tests remain to be done.
+The browser demo reproduces the local YOLO26n results closely on the sample street photo. The updated local browser build also runs YOLOE and the custom gesture detector. The custom detector reached 92.66% mAP@0.50 on its held-out test split. Physical-camera browser verification remains open.
 
 ## 13. References and attribution
 
